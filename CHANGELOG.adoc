@@ -7,6 +7,10 @@ This document provides a high-level view of the changes introduced by release.
 [[releasenotes]]
 == Release notes
 
+=== 0.45.18
+
+- Don't report an "`Already disposed`" error when refreshing links is retried while the project is closing
+
 === 0.45.17
 
 - Upgrade to pandoc version 3.14

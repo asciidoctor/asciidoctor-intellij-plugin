@@ -164,14 +164,22 @@ public class AsciiDocLinkProjectOpen implements StartupActivity, DumbAware {
           }
         });
         if (dumb.get()) {
-          DumbService.getInstance(project).runWhenSmart(() -> alarm.addRequest(() -> refresh(files, attempt), 0));
+          DumbService.getInstance(project).runWhenSmart(() -> addRefreshRequest(files, attempt, 0));
         }
       } catch (ProcessCanceledException e) {
         if (attempt < MAX_ATTEMPTS) {
           // don't retry immediately, to give the write action and the index update time to complete
-          alarm.addRequest(() -> refresh(files, attempt + 1), RETRY_DELAY_MS);
+          addRefreshRequest(files, attempt + 1, RETRY_DELAY_MS);
         }
       }
+    }
+
+    private void addRefreshRequest(List<VirtualFile> files, int attempt, int delay) {
+      // the alarm is disposed together with the project, adding a request then would log an "Already disposed" error
+      if (project.isDisposed() || alarm.isDisposed()) {
+        return;
+      }
+      alarm.addRequest(() -> refresh(files, attempt), delay);
     }
 
     @Override
