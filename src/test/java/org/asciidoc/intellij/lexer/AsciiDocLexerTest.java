@@ -87,6 +87,15 @@ public class AsciiDocLexerTest extends LexerTestCase {
         AsciiDoc:LINE_BREAK ('\\n')""");
   }
 
+  public void testTemplateDirectiveAtTheEndOfTheFile() {
+    doTest("<#if x>\ntext\n</#if>", """
+        AsciiDoc:LINE_COMMENT ('<#if x>')
+        AsciiDoc:LINE_BREAK ('\\n')
+        AsciiDoc:TEXT ('text')
+        AsciiDoc:LINE_BREAK ('\\n')
+        AsciiDoc:LINE_COMMENT ('</#if>')""");
+  }
+
   public void testNoTemplateDirectiveWhenFollowedByText() {
     doTest("<#if x>text\n", """
         AsciiDoc:LT ('<')

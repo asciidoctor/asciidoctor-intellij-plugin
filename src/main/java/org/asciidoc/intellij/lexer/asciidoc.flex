@@ -1199,7 +1199,9 @@ ADMONITION = ("NOTE" | "TIP" | "IMPORTANT" | "CAUTION" | "WARNING" ) ":"
 }
 
 <PREBLOCK, SINGLELINE, PASSTHROUGH_NO_DELIMITER, HEADER, LIST> {
-  ^ {TEMPLATE_DIRECTIVE} {SPACE}* $ {
+  // not using $ here as it doesn't match at the end of the file
+  ^ {TEMPLATE_DIRECTIVE} {SPACE}* / [^\n \t] { yypushback(yylength()); yybegin(INSIDE_LINE); }
+  ^ {TEMPLATE_DIRECTIVE} {SPACE}* {
     if (tableChar != 0 || !freemarker) {
       yypushback(yylength());
       yybegin(INSIDE_LINE);

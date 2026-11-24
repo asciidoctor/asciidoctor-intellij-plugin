@@ -10,7 +10,7 @@ public class AsciiDocWordsScanner extends DefaultWordsScanner {
 
   @Override
   public int getVersion() {
-    return 35;
+    return 36;
   }
 
   public AsciiDocWordsScanner() {
