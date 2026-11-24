@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -75,6 +76,15 @@ public class FreemarkerIncludeProcessor extends IncludeProcessor {
       reader.restoreLine("Unable to read " + path + " - include::" + path + "[]");
       return;
     }
-    reader.pushInclude(AsciiDocFreemarker.neutralize(content, file, currentBoundary), path, path, 1, Collections.emptyMap());
+    Map<String, File> inherited = new HashMap<>();
+    for (Map.Entry<String, Object> entry : attributes.entrySet()) {
+      if (entry.getKey().startsWith(AsciiDocFreemarker.IMPORT_ATTRIBUTE) && entry.getValue() != null) {
+        File imported = new File(entry.getValue().toString());
+        if (AsciiDocFreemarker.isInside(imported, currentBoundary)) {
+          inherited.put(entry.getKey().substring(AsciiDocFreemarker.IMPORT_ATTRIBUTE.length()), imported);
+        }
+      }
+    }
+    reader.pushInclude(AsciiDocFreemarker.neutralize(content, file, currentBoundary, inherited), path, path, 1, Collections.emptyMap());
   }
 }

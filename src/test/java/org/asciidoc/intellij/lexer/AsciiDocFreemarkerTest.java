@@ -49,9 +49,33 @@ public class AsciiDocFreemarkerTest extends TestCase {
         guide.toFile(), root.toFile());
       String prefix = "include::" + AsciiDocFreemarker.INCLUDE_PREFIX;
       assertEquals("// <#import \"/partials/a.adoc\" as a>\n"
-        + prefix + root.resolve("guides/partials/a.adoc").toString().replace('\\', '/') + "[]\n"
-        + prefix + guide.getParent().resolve("b.adoc").toString().replace('\\', '/') + "[]\n"
+        + prefix + root.resolve("guides/partials/a.adoc").toString().replace('\\', '/') + "[" + AsciiDocFreemarker.IMPORT_ATTRIBUTE + "a=\"" + root.resolve("guides/partials/a.adoc") + "\"]\n"
+        + prefix + guide.getParent().resolve("b.adoc").toString().replace('\\', '/') + "[" + AsciiDocFreemarker.IMPORT_ATTRIBUTE + "a=\"" + root.resolve("guides/partials/a.adoc") + "\"]\n"
         + "// <#include \"missing.adoc\">\n", result);
+    } finally {
+      try (var files = java.nio.file.Files.walk(root)) {
+        files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+      }
+    }
+  }
+
+  public void testMacrosImportedByTheIncludingTemplateAreExpanded() throws Exception {
+    java.nio.file.Path root = java.nio.file.Files.createTempDirectory("freemarker");
+    try {
+      java.nio.file.Path partial = root.resolve("guides/partials/p.adoc");
+      java.nio.file.Files.createDirectories(partial.getParent());
+      java.nio.file.Files.createDirectories(root.resolve("templates"));
+      java.nio.file.Path profile = root.resolve("templates/profile.adoc");
+      java.nio.file.Files.writeString(profile, "<#macro ifProduct>\nifdef::product[]\n<#nested>\nendif::[]\n</#macro>\n");
+      String text = "<@profile.ifProduct>\ntext\n</@profile.ifProduct>\n";
+      assertEquals("// <@profile.ifProduct>\ntext\n// </@profile.ifProduct>\n",
+        AsciiDocFreemarker.neutralize(text, partial.toFile(), root.toFile()));
+      assertEquals("ifdef::product[]\ntext\nendif::[]\n",
+        AsciiDocFreemarker.neutralize(text, partial.toFile(), root.toFile(), java.util.Map.of("profile", profile.toFile())));
+      AsciiDocFreemarker.clearImportCache();
+      // opened on its own, the import is taken from another template of the project
+      java.nio.file.Files.writeString(root.resolve("guides/g.adoc"), "<#import \"/templates/profile.adoc\" as profile>\n");
+      assertEquals("ifdef::product[]\ntext\nendif::[]\n", AsciiDocFreemarker.neutralize(text, partial.toFile(), root.toFile()));
     } finally {
       try (var files = java.nio.file.Files.walk(root)) {
         files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());

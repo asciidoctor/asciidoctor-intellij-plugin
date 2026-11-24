@@ -33,6 +33,11 @@ public final class AsciiDocFreemarker {
   public static final String INCLUDE_PREFIX = "freemarker:";
 
   /**
+   * Prefix for the attributes of an include that pass the namespaces imported by the including template.
+   */
+  public static final String IMPORT_ATTRIBUTE = "fmimport-";
+
+  /**
    * The path of an include or import directive.
    */
   public static final Pattern INCLUDE_OR_IMPORT = Pattern.compile("<#(?:include|import)\\s+\"([^\"]+)\"");
@@ -125,10 +130,33 @@ public final class AsciiDocFreemarker {
    * Same as {@link #neutralize(String)}, and if the file and the boundary folder are known, includes of other templates are turned into AsciiDoc includes.
    */
   public static @NotNull String neutralize(@NotNull String text, @Nullable File file, @Nullable File boundary) {
+    return neutralize(text, file, boundary, Map.of());
+  }
+
+  /**
+   * Same as {@link #neutralize(String, File, File)}, and also uses the namespaces imported by the template that includes this one, as FreeMarker does.
+   *
+   * @param inherited the files of the imported templates by namespace
+   */
+  public static @NotNull String neutralize(@NotNull String text, @Nullable File file, @Nullable File boundary, @NotNull Map<String, File> inherited) {
     if (!isTemplate(text)) {
       return text;
     }
-    Context macros = new Context(loadMacros(text, file, boundary), file, boundary, new HashMap<>());
+    Map<String, File> imports = new HashMap<>(inherited);
+    imports.putAll(findImports(text, file, boundary));
+    if (file != null && boundary != null) {
+      Matcher used = USED_NAMESPACE.matcher(text);
+      while (used.find()) {
+        // a partial that is opened on its own doesn't know the imports of the templates that include it
+        if (!imports.containsKey(used.group(1))) {
+          File other = findImportInProject(used.group(1), boundary);
+          if (other != null) {
+            imports.put(used.group(1), other);
+          }
+        }
+      }
+    }
+    Context macros = new Context(loadMacros(imports), file, boundary, new HashMap<>());
     StringBuilder out = new StringBuilder(text.length());
     Matcher directive = DIRECTIVE_LINES.matcher(text);
     String verbatimDelimiter = null;
@@ -167,7 +195,13 @@ public final class AsciiDocFreemarker {
               out.append(expanded);
             }
           } else if (include != null) {
-            out.append("include::").append(INCLUDE_PREFIX).append(include).append("[]");
+            out.append("include::").append(INCLUDE_PREFIX).append(include).append('[');
+            boolean first = true;
+            for (Map.Entry<String, File> entry : imports.entrySet()) {
+              out.append(first ? "" : ",").append(IMPORT_ATTRIBUTE).append(entry.getKey()).append("=\"").append(entry.getValue().getPath()).append('"');
+              first = false;
+            }
+            out.append(']');
           } else if (verbatimDelimiter == null && !endsWithEmptyLine(out)) {
             out.append("// ").append(covered[i].strip());
           }
@@ -352,15 +386,74 @@ public final class AsciiDocFreemarker {
   /**
    * Load the macros of the templates that are imported, keyed by namespace and name.
    */
-  private static Map<String, Macro> loadMacros(String text, @Nullable File file, @Nullable File boundary) {
-    if (file == null || boundary == null) {
-      return Map.of();
+  private static final Pattern USED_NAMESPACE = Pattern.compile("</?@(\\w+)\\.\\w+");
+  private static final long CACHE_MILLIS = 60_000;
+  private static final int MAX_FILES = 5000;
+  private static final Map<String, Map.Entry<Long, File>> IMPORT_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+  static void clearImportCache() {
+    IMPORT_CACHE.clear();
+  }
+
+  /**
+   * Find the template that other templates import with this namespace.
+   */
+  private static @Nullable File findImportInProject(String namespace, File boundary) {
+    String key = boundary.getPath() + "\n" + namespace;
+    Map.Entry<Long, File> cached = IMPORT_CACHE.get(key);
+    if (cached != null && System.currentTimeMillis() - cached.getKey() < CACHE_MILLIS) {
+      return cached.getValue();
     }
-    Map<String, Macro> macros = new HashMap<>();
+    File found = null;
+    try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(boundary.toPath())) {
+      for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths.filter(Files::isRegularFile)
+        .filter(f -> f.toString().endsWith(".adoc") && !f.toString().contains(File.separator + "target" + File.separator))
+        .limit(MAX_FILES)::iterator) {
+        File candidate = path.toFile();
+        if (candidate.length() > 1024 * 1024) {
+          continue;
+        }
+        Matcher imports = IMPORT.matcher(Files.readString(path, StandardCharsets.UTF_8));
+        while (imports.find()) {
+          if (imports.group(2).equals(namespace)) {
+            File resolved = resolve(imports.group(1), candidate, boundary);
+            if (resolved != null) {
+              found = resolved;
+              break;
+            }
+          }
+        }
+        if (found != null) {
+          break;
+        }
+      }
+    } catch (IOException | RuntimeException e) {
+      // no fallback
+    }
+    IMPORT_CACHE.put(key, new java.util.AbstractMap.SimpleEntry<>(System.currentTimeMillis(), found));
+    return found;
+  }
+
+  private static Map<String, File> findImports(String text, @Nullable File file, @Nullable File boundary) {
+    Map<String, File> result = new LinkedHashMap<>();
+    if (file == null || boundary == null) {
+      return result;
+    }
     Matcher imports = IMPORT.matcher(text);
     while (imports.find()) {
       File imported = resolve(imports.group(1), file, boundary);
-      if (imported == null || imported.length() > 1024 * 1024) {
+      if (imported != null) {
+        result.put(imports.group(2), imported);
+      }
+    }
+    return result;
+  }
+
+  private static Map<String, Macro> loadMacros(Map<String, File> importedFiles) {
+    Map<String, Macro> macros = new HashMap<>();
+    for (Map.Entry<String, File> entry : importedFiles.entrySet()) {
+      File imported = entry.getValue();
+      if (imported.length() > 1024 * 1024) {
         continue;
       }
       String content;
@@ -380,7 +473,7 @@ public final class AsciiDocFreemarker {
           }
           defaults.put(param.group(1), value);
         }
-        macros.put(imports.group(2) + "." + macro.group(1), new Macro(defaults, macro.group(3)));
+        macros.put(entry.getKey() + "." + macro.group(1), new Macro(defaults, macro.group(3)));
       }
     }
     return macros;

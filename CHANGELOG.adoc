@@ -10,6 +10,7 @@ This document provides a high-level view of the changes introduced by release.
 === 0.45.18
 
 - Don't report an "`Already disposed`" error when refreshing links is retried while the project is closing
+- Expand FreeMarker macros in partials that rely on the imports of the template that includes them, also when the partial is opened on its own
 
 === 0.45.17
 
