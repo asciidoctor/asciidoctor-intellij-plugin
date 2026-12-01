@@ -1317,19 +1317,19 @@ public class AsciiDocWrapper {
     if (antoraFile.getName().equals("antora.yml")) {
       // clone the map to avoid polluting the cache
       Object ext = componentDescriptor.get("ext");
-      if ((ext instanceof Map)) {
-        Object collector = ((Map<?, ?>) ext).get("collector");
+      if (ext instanceof Map<?, ?> extMap) {
+        Object collector = extMap.get("collector");
         if (collector != null) {
           // clone the component descriptor to avoid modifying the original
           componentDescriptor = new HashMap<>(componentDescriptor);
-          if (collector instanceof List) {
-            for (Object item : ((List<?>) collector)) {
-              if (item instanceof Map) {
-                parseCollectorScan(project, antoraFile.getParent(), componentDescriptor, (Map<?, ?>) item);
+          if (collector instanceof List<?> collectors) {
+            for (Object item : collectors) {
+              if (item instanceof Map<?, ?> itemMap) {
+                parseCollectorScan(project, antoraFile.getParent(), componentDescriptor, itemMap);
               }
             }
-          } else if (collector instanceof Map) {
-            parseCollectorScan(project, antoraFile.getParent(), componentDescriptor, (Map<?, ?>) collector);
+          } else if (collector instanceof Map<?, ?> collectorMap) {
+            parseCollectorScan(project, antoraFile.getParent(), componentDescriptor, collectorMap);
           }
           componentDescriptor = Collections.unmodifiableMap(componentDescriptor);
         }
