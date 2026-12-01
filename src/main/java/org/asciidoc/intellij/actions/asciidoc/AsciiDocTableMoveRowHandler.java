@@ -4,8 +4,11 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
+import org.asciidoc.intellij.file.AsciiDocFileType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,7 +45,10 @@ public class AsciiDocTableMoveRowHandler extends EditorActionHandler {
   @Override
   protected void doExecute(@NotNull Editor editor, @Nullable Caret caret, DataContext dataContext) {
     Project project = editor.getProject();
-    if (project != null && !editor.getSelectionModel().hasSelection()) {
+    // this handler wraps the original one for all files, don't touch the document for other file types
+    VirtualFile virtualFile = FileDocumentManager.getInstance().getFile(editor.getDocument());
+    if (project != null && virtualFile != null && virtualFile.getFileType() == AsciiDocFileType.INSTANCE
+      && !editor.getSelectionModel().hasSelection()) {
       PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
       var file = PsiDocumentManager.getInstance(project).getPsiFile(editor.getDocument());
       AsciiDocTable table = AsciiDocTableEditAction.findTable(editor, file);

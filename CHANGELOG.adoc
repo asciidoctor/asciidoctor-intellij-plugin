@@ -13,6 +13,7 @@ This document provides a high-level view of the changes introduced by release.
 - Expand FreeMarker macros in partials that rely on the imports of the template that includes them, also when the partial is opened on its own
 - Recognize a FreeMarker directive in the last line of a file that doesn't end with a newline
 - Show escaped interpolations in FreeMarker templates like `+${r"${NAME}"}+` as `+${NAME}+` in the preview
+- Don't commit the document when pressing Tab or moving lines or statements in files that are not AsciiDoc files
 
 === 0.45.17
 

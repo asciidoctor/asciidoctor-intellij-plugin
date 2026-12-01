@@ -4,10 +4,13 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import org.asciidoc.intellij.AsciiDocLanguage;
+import org.asciidoc.intellij.file.AsciiDocFileType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,6 +47,12 @@ public class AsciiDocTableNavigationHandler extends EditorActionHandler {
 
   @Override
   protected void doExecute(@NotNull Editor editor, @Nullable Caret caret, DataContext dataContext) {
+    // this handler wraps the original one for all files, don't touch the document for other file types
+    VirtualFile virtualFile = FileDocumentManager.getInstance().getFile(editor.getDocument());
+    if (virtualFile == null || virtualFile.getFileType() != AsciiDocFileType.INSTANCE) {
+      original.execute(editor, caret, dataContext);
+      return;
+    }
     Project project = editor.getProject();
     if (project != null) {
       PsiDocumentManager.getInstance(project).commitDocument(editor.getDocument());
