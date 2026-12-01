@@ -303,6 +303,17 @@ public class AsciiDocFileReference extends PsiReferenceBase<PsiElement> implemen
     return results;
   }
 
+  /**
+   * Don't replace attribute references like {@code {name}.png} with the new file name, as the new text can't be derived safely.
+   */
+  @Override
+  public PsiElement handleElementRename(@NotNull String newElementName) {
+    if (getValue().contains("{")) {
+      return getElement();
+    }
+    return super.handleElementRename(newElementName);
+  }
+
   @Override
   public PsiElement bindToElement(@NotNull PsiElement otherElement) {
     VirtualFile otherAntoraModuleDir = AsciiDocUtil.findAntoraModuleDir(otherElement);

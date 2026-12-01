@@ -14,6 +14,7 @@ This document provides a high-level view of the changes introduced by release.
 - Recognize a FreeMarker directive in the last line of a file that doesn't end with a newline
 - Show escaped interpolations in FreeMarker templates like `+${r"${NAME}"}+` as `+${NAME}+` in the preview
 - Don't commit the document when pressing Tab or moving lines or statements in files that are not AsciiDoc files
+- Find usages of files and folders referenced through attributes, so that "`Safe Delete`" and "`Find Usages`" report them, and warn before a rename that these references will not be updated (thanks to @Grolribasi) (#2179)
 
 === 0.45.17
 
