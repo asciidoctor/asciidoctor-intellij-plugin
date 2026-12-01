@@ -1776,7 +1776,6 @@ public class AsciiDocFileReference extends PsiReferenceBase<PsiElement> implemen
           dir = dir.findSubdirectory(split[split.length - 1]);
           if (dir != null) {
             result.add(dir);
-            continue;
           }
         }
       }

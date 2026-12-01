@@ -1,7 +1,6 @@
 package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import org.asciidoc.intellij.injection.LanguageGuesser;
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.lang.Language;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.SystemInfo;
@@ -99,7 +98,7 @@ public class AsciiDocRunnerForPython extends AsciiDocRunnerArbitrary {
     }
     LOG.debug("Got path for python: " + path + ".");
 
-    File file = PathEnvironmentVariableUtil.findInPath(candidate);
+    File file = AsciiDocRunnerArbitrary.findInPath(candidate);
     LOG.debug("Resolved path for candidate '" + candidate + "': " + file);
     return file != null && file.canExecute();
   }

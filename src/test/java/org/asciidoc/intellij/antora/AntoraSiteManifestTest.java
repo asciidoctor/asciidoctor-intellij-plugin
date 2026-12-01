@@ -52,7 +52,7 @@ public class AntoraSiteManifestTest extends AsciiDocCodeInsightFixtureTestCase {
     Assertions.assertThat(myFixture.doHighlighting()).extracting(h -> h.getDescription() + "@" + h.getText())
       .contains("Page is not listed in the Antora site manifest of https://docs.example.org@remote::missing.adoc")
       .doesNotContain("Antora Module doesn't resolve@remote:")
-      .noneMatch(d -> d.contains("Page is not listed") && d.contains("unknown") || d.contains("index.adoc") || d.contains("start.adoc"));
+      .noneMatch(d -> (d.contains("Page is not listed") && d.contains("unknown")) || d.contains("index.adoc") || d.contains("start.adoc"));
   }
 
   public void testCompletion() {

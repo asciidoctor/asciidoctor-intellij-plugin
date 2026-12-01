@@ -42,7 +42,7 @@ public class AsciiDocListing extends AbstractAsciiDocCodeBlock {
         }
         String opts = blockAttributes.getAttribute("opts");
         if (opts != null) {
-          for (String opt : opts.split(",")) {
+          for (String opt : opts.split(",", -1)) {
             if (opt.trim().equals("novalidate")) {
               return false;
             }

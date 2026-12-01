@@ -1,7 +1,6 @@
 package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import org.asciidoc.intellij.injection.LanguageGuesser;
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.lang.Language;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.SystemInfo;
@@ -115,7 +114,7 @@ public class AsciiDocRunnerForTypeScript extends AsciiDocRunnerArbitrary {
     }
 
     // Search in PATH
-    File npxFile = PathEnvironmentVariableUtil.findInPath(NPX_EXECUTABLE);
+    File npxFile = AsciiDocRunnerArbitrary.findInPath(NPX_EXECUTABLE);
     if (npxFile != null) {
       return npxFile.getAbsolutePath();
     }
