@@ -1,6 +1,9 @@
 package org.asciidoc.intellij.findUsages;
 
 import com.intellij.psi.PsiElement;
+import com.intellij.refactoring.BaseRefactoringProcessor;
+import com.intellij.refactoring.rename.RenamePsiElementProcessor;
+import com.intellij.util.containers.MultiMap;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -61,6 +64,66 @@ public class AsciiDocFileReferencesSearchTest extends BasePlatformTestCase {
     PsiFile source = myFixture.addFileToProject("modules/ROOT/pages/index.adoc",
       ":resource: page$example.adoc\n\nxref:{resource}[]\n");
     assertReference(target, source, GlobalSearchScope.projectScope(getProject()));
+  }
+
+  public void testImageWithSuffixAfterAttribute() {
+    assertUsage("images/example-something.png", ":imagesdir: images\n:name: example\n\nimage::{name}-something.png[]\n");
+  }
+
+  public void testAttributeFromAntoraComponentDescriptor() {
+    myFixture.addFileToProject("antora.yml", "name: test\nversion: '1.0'\nasciidoc:\n  attributes:\n    shared-image: example.png\n");
+    PsiFile target = myFixture.addFileToProject("modules/ROOT/images/example.png", "Content\n");
+    PsiFile source = myFixture.addFileToProject("modules/ROOT/pages/index.adoc", "image::{shared-image}[]\n");
+    assertReference(target, source, GlobalSearchScope.projectScope(getProject()));
+  }
+
+  public void testAttributeFromAntoraPlaybook() {
+    myFixture.addFileToProject("antora-playbook.yml", "asciidoc:\n  attributes:\n    shared-image: example.png\n");
+    myFixture.addFileToProject("antora.yml", "name: test\nversion: '1.0'\n");
+    PsiFile target = myFixture.addFileToProject("modules/ROOT/images/example.png", "Content\n");
+    PsiFile source = myFixture.addFileToProject("modules/ROOT/pages/index.adoc", "image::{shared-image}[]\n");
+    assertReference(target, source, GlobalSearchScope.projectScope(getProject()));
+  }
+
+  public void testAttributeWithUnrelatedValueIsIgnored() {
+    PsiFile target = myFixture.addFileToProject("images/example.png", "Content\n");
+    myFixture.addFileToProject("index.adoc", ":other: unrelated.png\n\nimage::{other}[]\n");
+    assertEmpty(ReferencesSearch.search(target).findAll());
+  }
+
+  public void testRenameKeepsReferenceThroughAttribute() {
+    PsiFile target = myFixture.addFileToProject("example.adoc", "Content\n");
+    PsiFile source = myFixture.addFileToProject("index.adoc", ":name: example\n\nxref:{name}.adoc[]\nxref:example.adoc[]\n");
+    // continue despite the warning about the reference using an attribute
+    BaseRefactoringProcessor.ConflictsInTestsException.withIgnoredConflicts(() -> myFixture.renameElement(target, "renamed.adoc"));
+    assertEquals(":name: example\n\nxref:{name}.adoc[]\nxref:renamed.adoc[]\n", source.getText());
+  }
+
+  public void testRenameWarnsAboutReferenceThroughAttribute() {
+    PsiFile target = myFixture.addFileToProject("example.adoc", "Content\n");
+    myFixture.addFileToProject("index.adoc", ":name: example\n\nxref:{name}.adoc[]\n");
+    MultiMap<PsiElement, String> conflicts = new MultiMap<>();
+    RenamePsiElementProcessor.forElement(target).findExistingNameConflicts(target, "renamed.adoc", conflicts);
+    assertSize(1, conflicts.values());
+    String message = conflicts.values().iterator().next();
+    assertTrue(message, message.contains("{name}.adoc") && message.contains("index.adoc:3"));
+  }
+
+  public void testRenameDoesNotWarnAboutPlainReference() {
+    PsiFile target = myFixture.addFileToProject("example.adoc", "Content\n");
+    myFixture.addFileToProject("index.adoc", ":name: example\n\nxref:example.adoc[]\n");
+    MultiMap<PsiElement, String> conflicts = new MultiMap<>();
+    RenamePsiElementProcessor.forElement(target).findExistingNameConflicts(target, "renamed.adoc", conflicts);
+    assertTrue(conflicts.isEmpty());
+  }
+
+  public void testRenameOfDirectoryWarnsAboutReferenceThroughAttribute() {
+    PsiFile target = myFixture.addFileToProject("images/example.png", "Content\n");
+    myFixture.addFileToProject("index.adoc", ":dir: images\n\nimage::{dir}/example.png[]\n");
+    MultiMap<PsiElement, String> conflicts = new MultiMap<>();
+    PsiElement directory = target.getContainingDirectory();
+    RenamePsiElementProcessor.forElement(directory).findExistingNameConflicts(directory, "pictures", conflicts);
+    assertSize(1, conflicts.values());
   }
 
   public void testLocalScope() {

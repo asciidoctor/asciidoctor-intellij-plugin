@@ -464,6 +464,8 @@
     <langCodeStyleSettingsProvider implementation="org.asciidoc.intellij.codeStyle.AsciiDocLanguageCodeStyleSettingsProvider"/>
     <codeStyleSettingsProvider implementation="org.asciidoc.intellij.codeStyle.AsciiDocCodeStyleSettingsProvider"/>
     <moveFileHandler implementation="org.asciidoc.intellij.psi.AsciiDocMoveFileHandler"/>
+    <renamePsiElementProcessor implementation="org.asciidoc.intellij.refactoring.AsciiDocRenameFileProcessor" order="first"/>
+    <renamePsiElementProcessor implementation="org.asciidoc.intellij.refactoring.AsciiDocRenameDirectoryProcessor" order="first"/>
     <intentionAction>
       <language>AsciiDoc</language>
       <bundleName>AsciiDocBundle</bundleName>

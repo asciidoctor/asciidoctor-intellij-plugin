@@ -56,6 +56,10 @@ For references (like `\<<id>>`) the keys kbd:[Ctrl+Click] and kbd:[Ctrl+B] navig
 This works similarly for attributes (`\{attrib}` and `:attrib:`).
 "`Find Usages`" (kbd:[Alt+F7]) finds usages of references and attributes and allows navigation.
 
+"`Find Usages`" and "`Safe Delete`" also find references to a file or folder when its path is built from attributes, for example `image::\{resource}[]` with `:resource: images/example.png`, or `image::\{name}-small.png[]` with `:name: example`.
+The plugin considers attributes declared in AsciiDoc files, in the `asciidoc.attributes` of an `antora.yml` and in an Antora playbook, if their value is part of the file name or path.
+Finding usages through attributes is available since 0.45.18.
+
 // see: AsciiDocTextMono and AsciiDocTextItalic in the PSI Tree
 // see: AsciiDocReferenceContributor and AsciiDocJavaReferenceContributor for the creation of references
 // see: AsciiDocJavaReference for the resolution of Java classes
@@ -320,6 +324,7 @@ When the user renames it, the plugin updates the name.
 This also works for files that are not AsciiDoc files, like Java classes or properties files.
 The plugin updates only plain relative paths.
 It doesn't change paths that contain attributes, absolute paths, URLs or anchors-only references.
+When the user renames a file or folder that is referenced using an attribute, the IDE lists these references in the "`Problems Detected`" dialog before the rename, as the plugin leaves them unchanged and they will no longer resolve.
 For Antora modules, it updates the resource IDs, including the module and component.
 Updating paths when moving files is available since 0.45.13.
 
