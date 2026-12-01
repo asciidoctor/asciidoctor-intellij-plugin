@@ -31,6 +31,11 @@ public class AsciiDocFreemarkerTest extends TestCase {
     assertEquals("// <#import \"x\" as x>\nSee `+<@links.ha id=\"a\" />+` and this and <b>bold</b>.\n", result);
   }
 
+  public void testRawStringsAreUnescaped() {
+    String result = AsciiDocFreemarker.neutralize("<#assign a = 1>\nkc.log-level-package.class_name=${r\"${CLASS_NAME_LEVEL}\"} and ${r'${B}'}/${c} ${ r\"x\" }\n----\nServerName ${r\"${HOSTIP}\"}\n----\n");
+    assertEquals("// <#assign a = 1>\nkc.log-level-package.class_name=${CLASS_NAME_LEVEL} and ${B}/${c} x\n----\nServerName ${HOSTIP}\n----\n", result);
+  }
+
   public void testNoCommentAfterEmptyLineSoListContinues() {
     String result = AsciiDocFreemarker.neutralize(". one\n\n<#if x>\n. two\n</#if>\n\n. three\n");
     assertEquals(". one\n\n\n. two\n// </#if>\n\n. three\n", result);

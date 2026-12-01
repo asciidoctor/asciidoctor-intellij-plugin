@@ -268,6 +268,7 @@ public final class AsciiDocFreemarker {
   }
 
   private static String replaceInline(String line, boolean verbatim, Context macros) {
+    line = unescapeRawStrings(line);
     if (line.indexOf('<') == -1) {
       return line;
     }
@@ -284,6 +285,16 @@ public final class AsciiDocFreemarker {
     }
     matcher.appendTail(result);
     return result.toString();
+  }
+
+  // FreeMarker outputs the content of a raw string like ${r"${HOST}"} as it is, which is how templates escape an interpolation for the output
+  private static final Pattern RAW_STRING = Pattern.compile("\\$\\{\\s*r(?:\"([^\"\\n]*)\"|'([^'\\n]*)')\\s*}");
+
+  private static String unescapeRawStrings(String line) {
+    if (line.indexOf("${") == -1) {
+      return line;
+    }
+    return RAW_STRING.matcher(line).replaceAll(m -> Matcher.quoteReplacement(m.group(1) != null ? m.group(1) : m.group(2)));
   }
 
   private record Macro(Map<String, String> defaults, String body) {
