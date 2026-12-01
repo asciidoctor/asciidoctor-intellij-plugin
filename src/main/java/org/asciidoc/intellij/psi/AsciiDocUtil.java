@@ -1146,8 +1146,8 @@ public class AsciiDocUtil {
         continue;
       }
       Object nav = antora.get("nav");
-      if (nav instanceof Collection) {
-        for (Object item : (Collection<?>) nav) {
+      if (nav instanceof Collection<?> navItems) {
+        for (Object item : navItems) {
           if (item == null) {
             continue;
           }

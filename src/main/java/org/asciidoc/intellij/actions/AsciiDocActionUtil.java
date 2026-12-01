@@ -23,8 +23,8 @@ public class AsciiDocActionUtil {
   @Nullable
   public static SplitFileEditor<?, ?> findSplitEditor(AnActionEvent e) {
     final FileEditor editor = e.getData(PlatformDataKeys.FILE_EDITOR);
-    if (editor instanceof SplitFileEditor) {
-      return (SplitFileEditor<?, ?>) editor;
+    if (editor instanceof SplitFileEditor<?, ?> splitEditor) {
+      return splitEditor;
     } else {
       return SplitFileEditor.PARENT_SPLIT_KEY.get(editor);
     }

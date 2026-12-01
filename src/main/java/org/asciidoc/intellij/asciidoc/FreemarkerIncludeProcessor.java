@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * Reads files that are included from a FreeMarker template, and neutralizes them like the template itself.
- * The includes are prepared by {@link AsciiDocFreemarker#neutralize(String, File)}.
+ * The includes are prepared by {@link AsciiDocFreemarker#neutralize(String, File, File)}.
  */
 public class FreemarkerIncludeProcessor extends IncludeProcessor {
   private volatile File boundary;

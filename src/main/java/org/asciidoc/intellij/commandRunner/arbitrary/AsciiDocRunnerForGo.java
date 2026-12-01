@@ -1,7 +1,6 @@
 package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import org.asciidoc.intellij.injection.LanguageGuesser;
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.lang.Language;
 import com.intellij.openapi.util.SystemInfo;
 import org.asciidoc.intellij.AsciiDocBundle;
@@ -65,7 +64,7 @@ public class AsciiDocRunnerForGo extends AsciiDocRunnerArbitrary {
   @Nullable
   public static String findGoInterpreter() {
     String interpreter = SystemInfo.isWindows ? WINDOWS_EXECUTABLE : UNIX_EXECUTABLE;
-    File file = PathEnvironmentVariableUtil.findInPath(interpreter);
+    File file = AsciiDocRunnerArbitrary.findInPath(interpreter);
     if (file != null) {
       return file.getAbsolutePath();
     }

@@ -2,6 +2,7 @@ package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import com.intellij.execution.Executor;
 import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.actionSystem.ActionManager;
@@ -340,7 +341,7 @@ public abstract class AsciiDocRunnerArbitrary implements AsciiDocRunner {
     //  ProjectJdkTable is for all SDKs, not only JDKs.
     ProjectJdkTable projectJdkTable = ProjectJdkTable.getInstance();
     for (Sdk sdk : projectJdkTable.getAllJdks()) {
-      String sdkName = sdk.getSdkType().getName().toLowerCase();
+      String sdkName = sdk.getSdkType().getName().toLowerCase(java.util.Locale.ROOT);
       LOG.info("Sdk: " + sdk + ", type: " + sdk.getSdkType() + ", sdk type name: " + sdkName);
       if (sdkName.startsWith(interpreterName)) {
         String sdkHomePath = sdk.getHomePath();
@@ -398,4 +399,19 @@ public abstract class AsciiDocRunnerArbitrary implements AsciiDocRunner {
    */
   @NotNull
   abstract TempFileInfo getTempFileInfo();
+
+  /**
+   * Find an executable file by its exact name in the directories of the PATH.
+   * Replaces the deprecated {@code PathEnvironmentVariableUtil.findInPath}.
+   */
+  @Nullable
+  public static File findInPath(@NotNull String name) {
+    for (String dir : PathEnvironmentVariableUtil.getPathDirs(PathEnvironmentVariableUtil.getPathVariableValue())) {
+      File file = new File(dir, name);
+      if (file.isFile() && file.canExecute()) {
+        return file;
+      }
+    }
+    return null;
+  }
 }

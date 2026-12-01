@@ -1,7 +1,6 @@
 package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import org.asciidoc.intellij.injection.LanguageGuesser;
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.lang.Language;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.SystemInfo;
@@ -94,7 +93,7 @@ public class AsciiDocRunnerForJavaScript extends AsciiDocRunnerArbitrary {
     // Search in PATH
     String[] candidates = SystemInfo.isWindows ? new String[]{"node.exe"} : new String[]{"node", "nodejs"};
     for (String candidate : candidates) {
-      File file = PathEnvironmentVariableUtil.findInPath(candidate);
+      File file = AsciiDocRunnerArbitrary.findInPath(candidate);
       if (file != null) {
         return file.getAbsolutePath();
       }

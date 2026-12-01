@@ -1,7 +1,6 @@
 package org.asciidoc.intellij.commandRunner.arbitrary;
 
 import org.asciidoc.intellij.injection.LanguageGuesser;
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
 import com.intellij.lang.Language;
 import com.intellij.openapi.util.SystemInfo;
 import org.asciidoc.intellij.AsciiDocBundle;
@@ -90,7 +89,7 @@ public class AsciiDocRunnerForRuby extends AsciiDocRunnerArbitrary {
       return path.toFile().canExecute();
     }
 
-    File file = PathEnvironmentVariableUtil.findInPath(candidate);
+    File file = AsciiDocRunnerArbitrary.findInPath(candidate);
     return file != null && file.canExecute();
   }
 
