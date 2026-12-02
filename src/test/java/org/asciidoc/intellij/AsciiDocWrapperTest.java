@@ -329,6 +329,44 @@ public class AsciiDocWrapperTest extends BasePlatformTestCase {
     }
   }
 
+  public void testShouldExportIncludeWithAttributeInPlainDocument() throws Exception {
+    File base = new File(System.getProperty("java.io.tmpdir"), "export-include-" + System.nanoTime());
+    File sub = new File(base, "sub");
+    assertThat(sub.mkdirs()).isTrue();
+    Files.writeString(new File(base, "part.adoc").toPath(), "Hello from part\n", UTF_8);
+    File doc = new File(sub, "doc.adoc");
+    Files.writeString(doc.toPath(), "= Doc\n:partsdir: ..\n\ninclude::{partsdir}/part.adoc[]\n", UTF_8);
+    VirtualFile subVf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(sub);
+    assertThat(subVf).isNotNull();
+    try {
+      AsciiDocWrapper wrapper = new AsciiDocWrapper(getProject(), subVf, null, "doc.adoc");
+      assertThat(wrapper.convertTo(doc, "", Collections.emptyList(), AsciiDocWrapper.FileType.HTML)).isTrue();
+      String html = Files.readString(new File(sub, "doc.html").toPath(), UTF_8);
+      assertThat(html).contains("Hello from part").doesNotContain("Unresolved directive");
+    } finally {
+      FileUtil.delete(base);
+    }
+  }
+
+  public void testShouldExportFreemarkerTemplateWithIncludeWithAttribute() throws Exception {
+    File base = new File(System.getProperty("java.io.tmpdir"), "freemarker-attr-" + System.nanoTime());
+    File sub = new File(base, "sub");
+    assertThat(sub.mkdirs()).isTrue();
+    Files.writeString(new File(base, "part.adoc").toPath(), "Hello from part\n", UTF_8);
+    File doc = new File(sub, "doc.adoc");
+    Files.writeString(doc.toPath(), "<#if a>\n</#if>\n= Doc\n:partsdir: ..\n\ninclude::{partsdir}/part.adoc[]\n", UTF_8);
+    VirtualFile subVf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(sub);
+    assertThat(subVf).isNotNull();
+    try {
+      AsciiDocWrapper wrapper = new AsciiDocWrapper(getProject(), subVf, null, "doc.adoc");
+      assertThat(wrapper.convertTo(doc, "", Collections.emptyList(), AsciiDocWrapper.FileType.HTML)).isTrue();
+      String html = Files.readString(new File(sub, "doc.html").toPath(), UTF_8);
+      assertThat(html).contains("Hello from part").doesNotContain("Unresolved directive").doesNotContain("&lt;#");
+    } finally {
+      FileUtil.delete(base);
+    }
+  }
+
   public void testShouldRenderPlainAsciidoc() {
     String html = asciidocWrapper.render("this is *bold*.", Collections.emptyList());
     assertThat(html).withFailMessage("should contain formatted output").contains("<strong>bold</strong>");

@@ -26,13 +26,16 @@ public class FreemarkerPreprocessor extends Preprocessor {
     if (currentFile == null) {
       return null;
     }
-    List<String> lines = reader.readLines();
+    // Read the unprocessed lines: readLines() would resolve all includes before the document defines its attributes.
+    List<String> lines = reader.getLines();
     String text = String.join("\n", lines);
     String neutralized = AsciiDocFreemarker.neutralize(text, currentFile, boundary);
-    if (neutralized.equals(text)) {
-      reader.restoreLines(lines);
-    } else {
-      // pushed lines are processed again, so that the includes that were added are resolved
+    if (!neutralized.equals(text)) {
+      // advance doesn't process any lines, so this drops the original lines without resolving includes
+      for (int i = 0; i < lines.size(); i++) {
+        reader.advance();
+      }
+      // pushed lines are processed lazily, so that the includes that were added are resolved after the attributes are set
       reader.pushInclude(neutralized, currentFile.getPath(), currentFile.getName(), 1, Collections.emptyMap());
     }
     return null;

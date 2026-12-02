@@ -954,6 +954,14 @@ public class AsciiDocWrapper {
     }
   }
 
+  private static boolean isFreemarkerTemplate(File file) {
+    try {
+      return AsciiDocFreemarker.isTemplate(Files.readString(file.toPath(), StandardCharsets.UTF_8));
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
   /**
    * Don't log full exception and stack trace to IDE's log for well known exceptions that already include enough content.
    */
@@ -1040,7 +1048,9 @@ public class AsciiDocWrapper {
         antoraIncludeAdapter.setAntoraDetails(project, antoraModuleDir, fileBaseDir, name);
         // these are shared by all projects, set their details only while holding the lock
         FREEMARKER_INCLUDE_PROCESSOR.setBoundary(templateBoundary);
-        FREEMARKER_PREPROCESSOR.setFile(file, templateBoundary);
+        // The preprocessor reads all lines up front, which resolves includes before attributes are defined.
+        // Therefore activate it only for templates, and leave all other files untouched.
+        FREEMARKER_PREPROCESSOR.setFile(isFreemarkerTemplate(file) ? file : null, templateBoundary);
         AntoraReferenceAdapter.setAntoraDetails(project, antoraModuleDir, fileBaseDir, name);
         asciidoctor.registerLogHandler(logHandler);
         try {

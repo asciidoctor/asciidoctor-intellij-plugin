@@ -9,7 +9,7 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.19
 
-...
+- Fix includes with attributes in their target, like `+include::{partsdir}/part.adoc[]+`, that were not resolved when exporting to PDF, HTML or DOCX since 0.45.17 (#2184)
 
 === 0.45.18
 
