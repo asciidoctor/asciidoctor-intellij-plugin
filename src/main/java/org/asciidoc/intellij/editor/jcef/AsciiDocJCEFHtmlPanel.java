@@ -1120,9 +1120,10 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
    */
   private void scrollToLineInBrowser(int line, int lineCount) {
     try {
+      // the line in the editor is zero-based, while the source lines in the preview are one-based
       getCefBrowser().executeJavaScript(
         "if ('__IntelliJTools' in window) " +
-          "__IntelliJTools.scrollToLine(" + line + ", " + lineCount + ");",
+          "__IntelliJTools.scrollToLine(" + (line + 1) + ", " + lineCount + ");",
         getCefBrowser().getURL(), 0);
 
       getCefBrowser().executeJavaScript(
