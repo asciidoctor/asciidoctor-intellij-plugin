@@ -110,7 +110,6 @@ public class AsciiDocPreviewEditor extends UserDataHolderBase implements FileEdi
   private final AtomicBoolean vfsCheckScheduled = new AtomicBoolean(false);
 
   private transient int targetLineNo = 0;
-  private transient int currentLineNo = 0;
 
   /**
    * The {@link Document} previewed in this editor.
@@ -190,12 +189,11 @@ public class AsciiDocPreviewEditor extends UserDataHolderBase implements FileEdi
             }
           }
         }
-        if (currentLineNo != targetLineNo) {
-          currentLineNo = targetLineNo;
-          synchronized (this) {
-            if (myPanel != null) {
-              myPanel.scrollToLine(targetLineNo, document.getLineCount());
-            }
+        // also called when only the line count changed, so the preview uses it when picking the source line on a click;
+        // the panel ignores calls with an unchanged line and line count
+        synchronized (this) {
+          if (myPanel != null) {
+            myPanel.scrollToLine(targetLineNo, document.getLineCount());
           }
         }
       } catch (ProcessCanceledException e) {
