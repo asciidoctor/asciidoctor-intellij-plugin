@@ -28,6 +28,10 @@ public interface AsciiDocHtmlPanel extends Disposable {
     return result.toString();
   }
 
+  /// Scrolls the preview to the given line of the editor.
+  ///
+  /// @param line      zero-based line in the editor, like the line of a caret position
+  /// @param lineCount number of lines in the document
   void scrollToLine(int line, int lineCount);
 
   Editor getEditor();

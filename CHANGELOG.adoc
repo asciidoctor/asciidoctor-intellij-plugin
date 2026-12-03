@@ -9,6 +9,7 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.20
 
+- Avoid a scroll jump when clicking the last paragraph in the preview, and align the preview with the editor's cursor line (#2185, thanks to @dvponomarev)
 - Visually align values in consecutive attribute declarations without changing the source
 - Visually align simple single-line table rows without changing the source (#1396)
 - Keep table rows unwrapped when visual table alignment is enabled (IntelliJ 2026.3 and later)
