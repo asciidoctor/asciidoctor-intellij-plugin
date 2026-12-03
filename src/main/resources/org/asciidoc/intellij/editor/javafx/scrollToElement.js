@@ -36,6 +36,9 @@ window.__IntelliJTools.scrollToLine = (function () {
 
   var scrollToLine = function (newLineToScroll, lineCount) {
 
+    // keep the line count up to date for picking the source line when clicking in the preview
+    window.__IntelliJTools.lineCount = lineCount;
+
     // the sourcelines will be as CSS class elements that also have class has-source-line
     var blocks = document.getElementsByClassName('has-source-line');
     var startY = 0;
