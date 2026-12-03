@@ -744,7 +744,8 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
             "if ('__IntelliJTools' in window) {" +
             "__IntelliJTools.processLinks && __IntelliJTools.processLinks();" +
             "__IntelliJTools.processImages && __IntelliJTools.processImages();" +
-            "__IntelliJTools.pickSourceLine && __IntelliJTools.pickSourceLine(" + lineCount + ");" +
+            // don't pass the line count, as this might run asynchronously and overwrite a newer value set by scrollToLine()
+            "__IntelliJTools.pickSourceLine && __IntelliJTools.pickSourceLine();" +
             "__IntelliJTools.addCopyButtons && __IntelliJTools.addCopyButtons();" +
             "__IntelliJTools.addRunButtons && __IntelliJTools.addRunButtons();" +
             "}" +
