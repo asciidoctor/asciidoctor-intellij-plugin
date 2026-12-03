@@ -4,7 +4,8 @@ if (window.__IntelliJTools === undefined) {
 
 window.__IntelliJTools.scrollToLine = (function () {
 
-  var oldLineToScroll = 0;
+  // one-based like the lines passed in: the first line of the document
+  var oldLineToScroll = 1;
 
   var getLine = function (node) {
     if (!node || !('className' in node)) {
@@ -74,7 +75,8 @@ window.__IntelliJTools.scrollToLine = (function () {
     var resultY = startY
 
     // interpolate the relative position inside the current block
-    if (newLineToScroll === 0) {
+    // lines are one-based like the source lines in the preview: show the top of the document for the first line
+    if (newLineToScroll <= 1) {
       resultY = 0;
     } else if (endY !== undefined && newLineToScroll !== startLine) {
       resultY += (newLineToScroll - startLine) / (endLine - startLine) * (endY - startY)
