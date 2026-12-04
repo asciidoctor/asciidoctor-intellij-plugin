@@ -19,6 +19,7 @@ This document provides a high-level view of the changes introduced by release.
 - Resolve FreeMarker guide links with default or custom titles in the preview
 - Avoid loading entire files into memory when hashing Asciidoctor extensions
 - Bump org.asciidoctor:asciidoctorj from 3.0.1 to 3.1.0
+- Bump org.asciidoctor:asciidoctorj-pdf from 2.3.27 to 2.3.28
 
 === 0.45.19
 
