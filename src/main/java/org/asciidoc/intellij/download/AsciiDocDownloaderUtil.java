@@ -62,8 +62,8 @@ public class AsciiDocDownloaderUtil {
 
   // when updating the version, also update the sha256 hash!
   // https://repo1.maven.org/maven2/org/asciidoctor/asciidoctorj-pdf
-  public static final String ASCIIDOCTORJ_PDF_VERSION = "2.3.27";
-  private static final String ASCIIDOCTORJ_PDF_HASH = "f7a3d702e7a4bc86d420c7b59a25d81a7e927dea1579a515c5a704341f3b5463";
+  public static final String ASCIIDOCTORJ_PDF_VERSION = "2.3.28";
+  private static final String ASCIIDOCTORJ_PDF_HASH = "85efa9d9988b43ad71fce2e38010c7f9a0fac882241f08daec17ce28aa0809fd";
 
   // when updating the version, also update the sha256 hash!
   // https://repo1.maven.org/maven2/org/asciidoctor/asciidoctorj-diagram
