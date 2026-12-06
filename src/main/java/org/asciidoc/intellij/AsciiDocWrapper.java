@@ -641,7 +641,7 @@ public class AsciiDocWrapper {
    * Hash will change if the project has been changed, of the contents of files have changed.
    * This will also include all files in subdirectories of the extension when creating the hash.
    */
-  private String calcMd(String projectBasePath, List<String> extensions) {
+  String calcMd(String projectBasePath, List<String> extensions) {
     try {
       MessageDigest md = MessageDigest.getInstance("MD5");
       md.update(projectBasePath.getBytes(StandardCharsets.UTF_8));
@@ -649,7 +649,7 @@ public class AsciiDocWrapper {
       for (String s : extensions) {
         try {
           try (InputStream is = new FileInputStream(s)) {
-            md.update(IOUtils.toByteArray(is));
+            updateDigest(is, md);
           }
           Path parent = FileSystems.getDefault().getPath(s).getParent();
           if (!folders.contains(parent)) {
@@ -683,10 +683,18 @@ public class AsciiDocWrapper {
         }
         if (Files.isRegularFile(p) && Files.isReadable(p)) {
           try (InputStream is = Files.newInputStream(p)) {
-            md.update(IOUtils.toByteArray(is));
+            updateDigest(is, md);
           }
         }
       }
+    }
+  }
+
+  private static void updateDigest(InputStream input, MessageDigest digest) throws IOException {
+    byte[] buffer = new byte[8192];
+    int bytesRead;
+    while ((bytesRead = input.read(buffer)) != -1) {
+      digest.update(buffer, 0, bytesRead);
     }
   }
 

@@ -22,10 +22,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -67,6 +69,35 @@ public class AsciiDocWrapperTest extends BasePlatformTestCase {
   @Override
   protected String getTestDataPath() {
     return new File("build/resources/test/testData/psi").getAbsolutePath();
+  }
+
+  public void testExtensionHashIncludesCompleteFilesInSubdirectories() throws Exception {
+    File base = FileUtil.createTempDirectory("extension-digest", null);
+    try {
+      File extension = new File(base, "extension.rb");
+      File subdirectory = new File(base, "nested");
+      assertThat(subdirectory.mkdir()).isTrue();
+      File nested = new File(subdirectory, "data.bin");
+      byte[] extensionBytes = new byte[17000];
+      byte[] nestedBytes = new byte[20000];
+      for (int i = 0; i < extensionBytes.length; i++) {
+        extensionBytes[i] = (byte) i;
+      }
+      for (int i = 0; i < nestedBytes.length; i++) {
+        nestedBytes[i] = (byte) (i * 3);
+      }
+      Files.write(extension.toPath(), extensionBytes);
+      Files.write(nested.toPath(), nestedBytes);
+
+      MessageDigest expected = MessageDigest.getInstance("MD5");
+      expected.update(base.getPath().getBytes(UTF_8));
+      expected.update(extensionBytes);
+      expected.update(nestedBytes);
+      assertThat(asciidocWrapper.calcMd(base.getPath(), Collections.singletonList(extension.getPath())))
+        .isEqualTo(HexFormat.of().formatHex(expected.digest()));
+    } finally {
+      FileUtil.delete(base);
+    }
   }
 
   // A Kroki-enabled preview settings instance (default kroki.io server); used by the render-level tests.
