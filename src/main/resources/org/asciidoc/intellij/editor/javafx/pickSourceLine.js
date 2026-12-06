@@ -96,7 +96,9 @@ window.__IntelliJTools.scrollEditorToLine = function (event) {
       }
     }
     var editorLine;
-    if (startFile === endFile) {
+    // interpolate only within a known range of lines: for the last block the end line is the line count,
+    // which might be unknown (zero) or outdated, and would then place the cursor far above the clicked block
+    if (startFile === endFile && endLine > startLine && endY > startY) {
       editorLine = startLine + (event.clientY + window.scrollY - startY) * (endLine - startLine) / (endY - startY);
     } else {
       editorLine = startLine;
@@ -117,7 +119,9 @@ window.__IntelliJTools.pickSourceLine = function (lc) {
     blocks[i].addEventListener('click', window.__IntelliJTools.scrollEditorToLine);
   }
 
-  window.__IntelliJTools.lineCount = lc;
+  if (lc !== undefined) {
+    window.__IntelliJTools.lineCount = lc;
+  }
 
 }
 
