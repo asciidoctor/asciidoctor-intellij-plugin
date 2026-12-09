@@ -9,6 +9,7 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.20
 
+- Resolve FreeMarker guide links with default or custom titles in the preview
 - Avoid loading entire files into memory when hashing Asciidoctor extensions
 
 === 0.45.19

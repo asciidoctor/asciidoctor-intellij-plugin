@@ -305,7 +305,7 @@ public final class AsciiDocFreemarker {
 
   // Keycloak defines these attributes in the index of each folder at build time, resolve them to the guide here as the preview doesn't know them
   private static final Pattern GUIDE_LINK = Pattern.compile(
-    "link:\\{links_([a-z0-9-]+)_([a-z0-9-]+)_url}(#[^\\[\\s]*)?\\[\\{links_\\1_\\2_name}]");
+    "link:\\{links_([a-z0-9-]+)_([a-z0-9-]+)_url}(#[^\\[\\s]*)?\\[(\\{links_\\1_\\2_name}|[^\\]\\r\\n]*)]");
   private static final Pattern GUIDE_TITLE = Pattern.compile("title=\"([^\"]*)\"");
 
   private static String resolveGuideLinks(String text, Context context) {
@@ -320,7 +320,11 @@ public final class AsciiDocFreemarker {
       if (guide != null) {
         File dir = context.file().getAbsoluteFile().getParentFile();
         String relative = dir.toPath().relativize(guide.toPath()).toString().replace('\\', '/');
-        replacement = "xref:" + relative + (matcher.group(3) != null ? matcher.group(3) : "") + "[" + guideTitle(guide, matcher.group(2)) + "]";
+        String title = matcher.group(4);
+        if (title.equals("{links_" + matcher.group(1) + "_" + matcher.group(2) + "_name}")) {
+          title = guideTitle(guide, matcher.group(2));
+        }
+        replacement = "xref:" + relative + (matcher.group(3) != null ? matcher.group(3) : "") + "[" + title + "]";
       }
       matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
     }
@@ -561,7 +565,11 @@ public final class AsciiDocFreemarker {
         return null;
       }
       boolean equal = value.equals(condition.group(3));
-      String replacement = equal == "==".equals(condition.group(2)) ? condition.group(4) : "";
+      String branches = condition.group(4);
+      int otherwise = branches.indexOf("<#else>");
+      String replacement = equal == "==".equals(condition.group(2))
+        ? (otherwise == -1 ? branches : branches.substring(0, otherwise))
+        : (otherwise == -1 ? "" : branches.substring(otherwise + "<#else>".length()));
       result = result.substring(0, condition.start()) + replacement + result.substring(condition.end());
       condition = CONDITION.matcher(result);
     }

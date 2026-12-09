@@ -170,18 +170,23 @@ public class AsciiDocFreemarkerTest extends TestCase {
       java.nio.file.Files.createDirectories(guide.getParent());
       java.nio.file.Files.createDirectories(root.resolve("high-availability/multi-cluster"));
       java.nio.file.Files.createDirectories(root.resolve("templates"));
+      java.nio.file.Files.createDirectories(root.resolve("ui-customization"));
+      java.nio.file.Files.writeString(root.resolve("ui-customization/themes.adoc"), "<@tmpl.guide\ntitle=\"Working with themes\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("high-availability/introduction.adoc"), "<@tmpl.guide\ntitle=\"Intro\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("high-availability/multi-cluster/concepts.adoc"), "<@tmpl.guide\ntitle=\"Multi concepts\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("templates/links.adoc"), """
         <#macro ha id anchor="">link:{links_high-availability_${id}_url}<#if anchor != "">#${anchor}</#if>[{links_high-availability_${id}_name}]</#macro>
+        <#macro uicustomization id anchor="" title="">link:{links_ui-customization_${id}_url}<#if anchor != "">#${anchor}</#if>[<#if title != "">${title}<#else>{links_ui-customization_${id}_name}</#if>]</#macro>
         """);
       String result = AsciiDocFreemarker.neutralize("""
         <#import "/templates/links.adoc" as links>
         See <@links.ha id="introduction"/>, <@links.ha id="multi-cluster-concepts" anchor="top"/> and <@links.ha id="unknown"/>.
+        See <@links.uicustomization id="themes"/>, <@links.uicustomization id="themes" anchor="locale-selector" title="Locale Selector"/> and <@links.uicustomization id="missing"/>.
         """, guide.toFile(), root.toFile());
       assertEquals("""
         // <#import "/templates/links.adoc" as links>
         See xref:../introduction.adoc[Intro], xref:../multi-cluster/concepts.adoc#top[Multi concepts] and link:{links_high-availability_unknown_url}[{links_high-availability_unknown_name}].
+        See xref:../../ui-customization/themes.adoc[Working with themes], xref:../../ui-customization/themes.adoc#locale-selector[Locale Selector] and link:{links_ui-customization_missing_url}[{links_ui-customization_missing_name}].
         """, result);
     } finally {
       try (var files = java.nio.file.Files.walk(root)) {
