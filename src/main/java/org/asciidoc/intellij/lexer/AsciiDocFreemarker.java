@@ -24,7 +24,7 @@ public final class AsciiDocFreemarker {
    * A directive that is used only in templates, or a call of a macro that is imported from a namespace, each at the start of a line.
    */
   private static final Pattern TEMPLATE_MARKER = Pattern.compile(
-    "^[ \\t]*(?:<#(?:import|include|assign|macro|function|ftl|setting|noparse|list|if|switch)\\b|</?@[a-zA-Z_][a-zA-Z0-9_]*\\.[a-zA-Z_])",
+    "^[ \\t]*<#(?:import|include|assign|macro|function|ftl|setting|noparse|list|if|switch)\\b|</?@[a-zA-Z_][a-zA-Z0-9_]*\\.[a-zA-Z_]",
     Pattern.MULTILINE);
 
   /**

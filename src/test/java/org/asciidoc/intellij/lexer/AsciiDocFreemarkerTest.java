@@ -204,6 +204,31 @@ public class AsciiDocFreemarkerTest extends TestCase {
     }
   }
 
+  public void testInlineTemplateMacroAfterListMarkerIsExpanded() throws Exception {
+    java.nio.file.Path root = java.nio.file.Files.createTempDirectory("freemarker");
+    try {
+      java.nio.file.Path guide = root.resolve("server-admin/oid4vci.adoc");
+      java.nio.file.Path partial = root.resolve("server-admin/partials/proofs.adoc");
+      java.nio.file.Path links = root.resolve("templates/links.adoc");
+      java.nio.file.Files.createDirectories(guide.getParent());
+      java.nio.file.Files.createDirectories(partial.getParent());
+      java.nio.file.Files.createDirectories(links.getParent());
+      java.nio.file.Files.writeString(guide, "");
+      java.nio.file.Files.writeString(links, """
+        <#macro serveradmin id anchor="" title="">link:{links_server-admin_${id}_url}<#if anchor != "">#${anchor}</#if>[<#if title != "">${title}<#else>{links_server-admin_${id}_name}</#if>]</#macro>
+        """);
+      String text = "- <@links.serveradmin id=\"oid4vci\" title=\"OID4VCI Configuration\" /> - General OID4VCI setup";
+      java.nio.file.Files.writeString(partial, text);
+
+      String result = AsciiDocFreemarker.neutralize(text, partial.toFile(), root.toFile(), java.util.Map.of("links", links.toFile()));
+      assertEquals("- xref:../oid4vci.adoc[OID4VCI Configuration] - General OID4VCI setup", result);
+    } finally {
+      try (var files = java.nio.file.Files.walk(root)) {
+        files.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+      }
+    }
+  }
+
   public void testVerbatimBlocks() {
     String result = AsciiDocFreemarker.neutralize("<#import \"x\" as x>\n----\n<#noparse>\n${x} <@a.b />\n</#noparse>\n----\n<#if x>\n");
     assertEquals("// <#import \"x\" as x>\n----\n\n${x} \n\n----\n// <#if x>\n", result);
