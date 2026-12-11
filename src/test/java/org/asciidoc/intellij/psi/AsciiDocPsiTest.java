@@ -90,6 +90,20 @@ public class AsciiDocPsiTest extends BasePlatformTestCase {
     assertEquals(blockMacro.getName(), "id");
   }
 
+  public void testAnchorMacroDefinesBlockId() {
+    PsiFile file = configureByAsciiDoc("Text anchor:target[Reference text] continues.\n\nxref:target[]\n");
+    AsciiDocBlockId id = PsiTreeUtil.findChildOfType(file, AsciiDocBlockId.class);
+    assertNotNull(id);
+    assertEquals("target", id.getName());
+    AsciiDocLink link = PsiTreeUtil.findChildOfType(file, AsciiDocLink.class);
+    assertNotNull(link);
+    assertEquals(id, link.getReferences()[0].resolve());
+    WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+      id.setName("renamed");
+    });
+    assertTrue(file.getText().contains("anchor:renamed[Reference text]"));
+  }
+
   public void testBlockIdWithAttributeReference() {
     PsiFile psiFile = configureByAsciiDoc("[#id{attr}]");
     AsciiDocBlockId blockMacro = PsiTreeUtil.findChildOfType(psiFile, AsciiDocBlockId.class);

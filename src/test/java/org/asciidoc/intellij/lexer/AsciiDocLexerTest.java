@@ -3972,6 +3972,38 @@ public class AsciiDocLexerTest extends LexerTestCase {
         AsciiDoc:TEXT ('word')""");
   }
 
+  public void testAnchorMacro() {
+    doTest("anchor:_target[] text anchor:other[Reference text]", """
+      AsciiDoc:INLINEIDSTART ('anchor:')
+      AsciiDoc:BLOCKID ('_target')
+      AsciiDoc:SEPARATOR ('[')
+      AsciiDoc:INLINEIDEND (']')
+      AsciiDoc:WHITE_SPACE (' ')
+      AsciiDoc:TEXT ('text')
+      AsciiDoc:WHITE_SPACE (' ')
+      AsciiDoc:INLINEIDSTART ('anchor:')
+      AsciiDoc:BLOCKID ('other')
+      AsciiDoc:SEPARATOR ('[')
+      AsciiDoc:BLOCKREFTEXT ('Reference text')
+      AsciiDoc:INLINEIDEND (']')""");
+  }
+
+  public void testEscapedAnchorMacro() {
+    doTest("\\anchor:target[]", """
+      AsciiDoc:TEXT ('\\anchor:target')
+      AsciiDoc:LBRACKET ('[')
+      AsciiDoc:RBRACKET (']')""");
+  }
+
+  public void testAnchorMacroInListing() {
+    doTest("----\nanchor:target[]\n----", """
+      AsciiDoc:LISTING_BLOCK_DELIMITER ('----')
+      AsciiDoc:LINE_BREAK ('\\n')
+      AsciiDoc:LISTING_TEXT ('anchor:target[]')
+      AsciiDoc:LINE_BREAK ('\\n')
+      AsciiDoc:LISTING_BLOCK_DELIMITER ('----')""");
+  }
+
   @Override
   protected void doTest(@Language("asciidoc") @NonNls String text, @Nullable String expected) {
     super.doTest(text, expected);

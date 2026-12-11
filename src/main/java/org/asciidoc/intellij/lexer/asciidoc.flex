@@ -492,6 +492,8 @@ ADMONITION = ("NOTE" | "TIP" | "IMPORTANT" | "CAUTION" | "WARNING" ) ":"
 %state BLOCKREFTEXT
 %state INLINEID
 %state INLINEREFTEXT
+%state ANCHORMACROID
+%state ANCHORMACROREFTEXT
 %state HEADING
 %state DOCTITLE
 %state ANCHORID
@@ -660,7 +662,7 @@ ADMONITION = ("NOTE" | "TIP" | "IMPORTANT" | "CAUTION" | "WARNING" ) ":"
   [^]                { yypushback(yylength());  yybegin(ATTRIBUTE_VAL); }
 }
 
-<ATTRIBUTE_VAL, INLINE_MACRO, INLINE_URL_NO_DELIMITER, INSIDE_LINE, DOCTITLE, HEADING, DESCRIPTION, LINKFILE, LINKFILEWITHBLANK, LINKANCHOR, LINKURL, BLOCK_MACRO, MACROTEXT, REFTEXT, INLINEREFTEXT, BLOCKREFTEXT, BLOCK_MACRO_ATTRS, ATTRS_SINGLE_QUOTE, ATTRS_DOUBLE_QUOTE, ATTRS_NO_QUOTE, TITLE, REF, ANCHORID, BIBNAME, BLOCK_ATTRS, BLOCK_ATTRS_REF> {
+<ATTRIBUTE_VAL, INLINE_MACRO, INLINE_URL_NO_DELIMITER, INSIDE_LINE, DOCTITLE, HEADING, DESCRIPTION, LINKFILE, LINKFILEWITHBLANK, LINKANCHOR, LINKURL, BLOCK_MACRO, MACROTEXT, REFTEXT, INLINEREFTEXT, BLOCKREFTEXT, BLOCK_MACRO_ATTRS, ATTRS_SINGLE_QUOTE, ATTRS_DOUBLE_QUOTE, ATTRS_NO_QUOTE, TITLE, REF, ANCHORID, ANCHORMACROID, ANCHORMACROREFTEXT, BIBNAME, BLOCK_ATTRS, BLOCK_ATTRS_REF> {
   {ATTRIBUTE_REF_START} ( {ATTRIBUTE_NAME}? {ATTRIBUTE_REF_END} | [^}\n ]* {AUTOCOMPLETE} ) {
                          yypushback(yylength() - 1);
                          if (!isEscaped()) {
@@ -1718,6 +1720,9 @@ ADMONITION = ("NOTE" | "TIP" | "IMPORTANT" | "CAUTION" | "WARNING" ) ":"
             // this might be an incomplete xref with autocomplete as this pattern is less strict than the xref pattern
             yybegin(LINKFILE);
             return AsciiDocTokenTypes.LINKSTART;
+          } else if (yytext().toString().equals("anchor:")) {
+            yybegin(ANCHORMACROID);
+            return AsciiDocTokenTypes.INLINEIDSTART;
           } else if (yytext().toString().equals("footnote:")) {
             yybegin(INLINE_MACRO_TEXT);
             return AsciiDocTokenTypes.INLINE_MACRO_ID;
@@ -2020,6 +2025,16 @@ ADMONITION = ("NOTE" | "TIP" | "IMPORTANT" | "CAUTION" | "WARNING" ) ":"
 }
 
 <INLINEREFTEXT> {
+  [^]                  { return AsciiDocTokenTypes.BLOCKREFTEXT; }
+}
+
+<ANCHORMACROID> {
+  "["                  { yybegin(ANCHORMACROREFTEXT); return AsciiDocTokenTypes.SEPARATOR; }
+  [^]                  { return AsciiDocTokenTypes.BLOCKID; }
+}
+
+<ANCHORMACROREFTEXT> {
+  "]"                  { yypopstate(); return AsciiDocTokenTypes.INLINEIDEND; }
   [^]                  { return AsciiDocTokenTypes.BLOCKREFTEXT; }
 }
 

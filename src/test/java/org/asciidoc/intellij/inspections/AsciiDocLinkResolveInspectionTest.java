@@ -32,6 +32,11 @@ public class AsciiDocLinkResolveInspectionTest extends AsciiDocQuickFixTestBase 
     doTestNoFix(NAME, true);
   }
 
+  public void testAnchorMacroDefinesLinkTarget() {
+    myFixture.configureByText("test.adoc", "anchor:_target[]\n\nSee <<_target>> and xref:_target[].\n");
+    myFixture.checkHighlighting();
+  }
+
   public void testCreateMissingXrefFile() {
     doTest(new AsciiDocCreateMissingFileQuickfix().getName(), true);
     PsiDirectory parent = myFixture.getFile().getParent();

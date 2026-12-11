@@ -9,6 +9,7 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.20
 
+- Recognize `+anchor:id[]+` macros as link targets for navigation and reference resolution
 - Preserve spaces between sentences when applying quick fixes such as converting obsolete passthroughs
 - Expand FreeMarker link macros with nested conditions in the preview
 - Resolve FreeMarker guide links with default or custom titles in the preview
