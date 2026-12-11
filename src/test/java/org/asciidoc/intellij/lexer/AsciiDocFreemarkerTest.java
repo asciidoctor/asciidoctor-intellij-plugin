@@ -171,22 +171,31 @@ public class AsciiDocFreemarkerTest extends TestCase {
       java.nio.file.Files.createDirectories(root.resolve("high-availability/multi-cluster"));
       java.nio.file.Files.createDirectories(root.resolve("templates"));
       java.nio.file.Files.createDirectories(root.resolve("ui-customization"));
+      java.nio.file.Files.createDirectories(root.resolve("server-admin"));
+      java.nio.file.Files.writeString(root.resolve("server-admin/oid4vci.adoc"), "<@tmpl.guide\ntitle=\"OID4VCI\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("ui-customization/themes.adoc"), "<@tmpl.guide\ntitle=\"Working with themes\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("high-availability/introduction.adoc"), "<@tmpl.guide\ntitle=\"Intro\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("high-availability/multi-cluster/concepts.adoc"), "<@tmpl.guide\ntitle=\"Multi concepts\"\n>\n");
       java.nio.file.Files.writeString(root.resolve("templates/links.adoc"), """
         <#macro ha id anchor="">link:{links_high-availability_${id}_url}<#if anchor != "">#${anchor}</#if>[{links_high-availability_${id}_name}]</#macro>
         <#macro uicustomization id anchor="" title="">link:{links_ui-customization_${id}_url}<#if anchor != "">#${anchor}</#if>[<#if title != "">${title}<#else>{links_ui-customization_${id}_name}</#if>]</#macro>
+        <#macro serveradmin id="" anchor="" title="">
+        <#if id != "">link:{links_server-admin_${id}_url}<#if anchor != "">#${anchor}</#if>[<#if title != "">${title}<#else>{links_server-admin_${id}_name}</#if>]<#else>link:https://www.keycloak.org/guides#server-admin[<#if title != "">${title}<#else>Server Administration Guide</#if>]</#if>
+        </#macro>
         """);
       String result = AsciiDocFreemarker.neutralize("""
         <#import "/templates/links.adoc" as links>
         See <@links.ha id="introduction"/>, <@links.ha id="multi-cluster-concepts" anchor="top"/> and <@links.ha id="unknown"/>.
         See <@links.uicustomization id="themes"/>, <@links.uicustomization id="themes" anchor="locale-selector" title="Locale Selector"/> and <@links.uicustomization id="missing"/>.
+        - <@links.serveradmin id="oid4vci" title="OID4VCI Configuration" /> - General OID4VCI setup
+        See <@links.serveradmin id="oid4vci" anchor="setup"/>, <@links.serveradmin/> and <@links.serveradmin title="Administration"/>.
         """, guide.toFile(), root.toFile());
       assertEquals("""
         // <#import "/templates/links.adoc" as links>
         See xref:../introduction.adoc[Intro], xref:../multi-cluster/concepts.adoc#top[Multi concepts] and link:{links_high-availability_unknown_url}[{links_high-availability_unknown_name}].
         See xref:../../ui-customization/themes.adoc[Working with themes], xref:../../ui-customization/themes.adoc#locale-selector[Locale Selector] and link:{links_ui-customization_missing_url}[{links_ui-customization_missing_name}].
+        - xref:../../server-admin/oid4vci.adoc[OID4VCI Configuration] - General OID4VCI setup
+        See xref:../../server-admin/oid4vci.adoc#setup[OID4VCI], link:https://www.keycloak.org/guides#server-admin[Server Administration Guide] and link:https://www.keycloak.org/guides#server-admin[Administration].
         """, result);
     } finally {
       try (var files = java.nio.file.Files.walk(root)) {

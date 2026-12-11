@@ -394,7 +394,8 @@ public final class AsciiDocFreemarker {
   private static final Pattern CALL = Pattern.compile("<@(\\w+\\.\\w+)((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)(/?)>");
   private static final Pattern CALL_END = Pattern.compile("</@(\\w+\\.\\w+)\\s*>");
   private static final Pattern ARGUMENT = Pattern.compile("(\\w+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
-  private static final Pattern CONDITION = Pattern.compile("<#if\\s+(\\w+)\\s*(!=|==)\\s*\"([^\"]*)\"\\s*>(.*?)</#if>", Pattern.DOTALL);
+  private static final Pattern CONDITION = Pattern.compile(
+    "<#if\\s+(\\w+)\\s*(!=|==)\\s*\"([^\"]*)\"\\s*>((?:(?!<#if\\b|</#if>).)*)</#if>", Pattern.DOTALL);
   private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{(\\w+)}");
   private static final String NESTED = "<#nested>";
 
