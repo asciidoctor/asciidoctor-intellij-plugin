@@ -61,6 +61,7 @@ import org.cef.browser.CefFrame;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefLoadHandler;
 import org.cef.handler.CefLoadHandlerAdapter;
+import org.cef.network.CefRequest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -95,6 +96,13 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
 
   private static final Logger LOG = Logger.getInstance(AsciiDocJCEFHtmlPanel.class);
 
+  // zoom limits of Chromium, 1.0 is 100%
+  private static final double MIN_ZOOM = 0.25;
+  private static final double MAX_ZOOM = 5.0;
+  // zoom factor for one step of the mouse wheel, which reports a delta of 100 per step
+  private static final double ZOOM_STEP_FACTOR = 1.1;
+  private static final double WHEEL_STEP_DELTA = 100.0;
+
   private final Path imagesPath;
   @NotNull
   private final Document document;
@@ -123,6 +131,7 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
     return (JComponent) getComponent().getComponents()[0];
   }
 
+  private JBCefJSQuery myZoomDelta;
   private JBCefJSQuery myZoomReset;
   private JBCefJSQuery mySaveImage;
   private JBCefJSQuery myBrowserLog;
@@ -146,8 +155,11 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
   private volatile boolean replaceResult = false;
   private volatile String frameHtml = null;
 
+  // zoom of the preview, 1.0 is 100%; tracked here as Chromium keeps the zoom per URL,
+  // and each full reload via loadHTML() uses a new random URL that would start with the default zoom
   private volatile double uiZoom;
-  private volatile boolean zoomApplied;
+  // guards read-modify-write of uiZoom; don't use 'this' as setHtml() holds it while waiting for the rendering
+  private final Object myZoomLock = new Object();
 
   private static final NotNullLazyValue<String> MY_SCRIPTING_LINES = NotNullLazyValue.lazy(() -> {
     return "<script src=\"" + PreviewStaticServer.getScriptUrl("scrollToElement.js") + "\"></script>\n"
@@ -211,6 +223,14 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
       }
 
       @Override
+      public void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType transitionType) {
+        // the navigation to the new URL is committed now, so the zoom applies to the new page
+        if (frame.isMain()) {
+          applyZoom();
+        }
+      }
+
+      @Override
       public void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode) {
         // The user might have clicked on a URL that navigates somewhere else. If that happens, reset the HTML view
         if (browser.getURL() != null && !browser.getURL().startsWith("file:///jbcefbrowser/")) {
@@ -266,7 +286,7 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
       notification.setImportant(true);
       Notifications.Bus.notify(notification);
     }
-    uiZoom = AsciiDocApplicationSettings.getInstance().getAsciiDocPreviewSettings().getZoom() / 100.0;
+    uiZoom = getDefaultZoom();
 
     myCefClient.addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
       @Override
@@ -294,6 +314,7 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
     myRenderedResult = JBCefJSQuery.create((JBCefBrowserBase) this);
     myBrowserLog = JBCefJSQuery.create((JBCefBrowserBase) this);
     myScrollEditorToLine = JBCefJSQuery.create((JBCefBrowserBase) this);
+    myZoomDelta = JBCefJSQuery.create((JBCefBrowserBase) this);
     myZoomReset = JBCefJSQuery.create((JBCefBrowserBase) this);
     mySaveImage = JBCefJSQuery.create((JBCefBrowserBase) this);
     myOpenLink = JBCefJSQuery.create((JBCefBrowserBase) this);
@@ -350,9 +371,28 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
 
     myScrollEditorToLine.addHandler(this::handleScrollEditorLine);
 
+    // compute the zoom from the tracked value: reading it back from the browser with getZoomLevel()
+    // waits for the browser and froze all previews when called from a JS query handler (#1944)
+    myZoomDelta.addHandler((r) -> {
+      try {
+        final double deltaY = Double.parseDouble(r);
+        if (Double.compare(deltaY, 0.0) != 0) {
+          // a mouse wheel reports +/- 100 per step, a touchpad pinch reports smaller values for a smooth zoom
+          final double steps = Math.clamp(deltaY / WHEEL_STEP_DELTA, -1.0, 1.0);
+          synchronized (myZoomLock) {
+            uiZoom = clampZoom(uiZoom * Math.pow(ZOOM_STEP_FACTOR, -steps));
+          }
+          applyZoom();
+        }
+      } catch (NumberFormatException e) {
+        LOG.warn("unable to parse zoom delta: " + r, e);
+      }
+      return null;
+    });
+
     myZoomReset.addHandler((r) -> {
-      uiZoom = 1.0;
-      getCefBrowser().setZoomLevel(uiZoom - 1);
+      uiZoom = getDefaultZoom();
+      applyZoom();
       return null;
     });
 
@@ -488,6 +528,10 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
     if (myScrollEditorToLine != null) {
       myScrollEditorToLine.clearHandlers();
       Disposer.dispose(myScrollEditorToLine);
+    }
+    if (myZoomDelta != null) {
+      myZoomDelta.clearHandlers();
+      Disposer.dispose(myZoomDelta);
     }
     if (myZoomReset != null) {
       myZoomReset.clearHandlers();
@@ -1140,6 +1184,13 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
     }
   }
 
+  /// Applies the tracked zoom to the page currently shown in the browser.
+  ///
+  /// [JBCefBrowserBase#setZoomLevel(double)] expects a factor (1.0 is 100%) and converts it to the zoom level of Chromium.
+  private void applyZoom() {
+    setZoomLevel(uiZoom);
+  }
+
   @Override
   public @Nullable Editor getEditor() {
     return editor;
@@ -1184,12 +1235,9 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
   private class BridgeSettingListener extends CefLoadHandlerAdapter {
     @Override
     public void onLoadingStateChange(CefBrowser browser, boolean isLoading, boolean canGoBack, boolean canGoForward) {
-      // apply the configured zoom once: afterwards the zoom is the user's to change via Ctrl+wheel
-      if (!zoomApplied) {
-        zoomApplied = true;
-        getCefBrowser().setZoomLevel(uiZoom - 1);
-      }
       if (!isLoading) {
+        // apply the zoom also here in case the call from onLoadStart() reached the browser before it switched to the new URL
+        applyZoom();
         getCefBrowser().executeJavaScript(
           "window.JavaPanelBridge = {" +
             "rendered : function(iteration) {" +
@@ -1203,6 +1251,9 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
             "}," +
             "scrollEditorToLine : function(sourceLine) {" +
             myScrollEditorToLine.inject("sourceLine") +
+            "}," +
+            "zoomDelta : function(deltaY) {" +
+            myZoomDelta.inject("deltaY") +
             "}," +
             "zoomReset : function() {" +
             myZoomReset.inject(null) +
@@ -1281,6 +1332,15 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
 
   private static boolean isOffScreenRenderingEnabled() {
     return Registry.is("ide.browser.jcef.asciidocView.osr.enabled", true) && JBCefApp.isOffScreenRenderingModeEnabled();
+  }
+
+  /// Returns the zoom from the settings that each new preview starts with, 1.0 is 100%.
+  private static double getDefaultZoom() {
+    return clampZoom(AsciiDocApplicationSettings.getInstance().getAsciiDocPreviewSettings().getZoom() / 100.0);
+  }
+
+  private static double clampZoom(double zoom) {
+    return Math.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
   }
 
 }
