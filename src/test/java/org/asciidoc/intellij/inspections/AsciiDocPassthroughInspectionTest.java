@@ -26,6 +26,15 @@ public class AsciiDocPassthroughInspectionTest extends AsciiDocQuickFixTestBase 
     doTest(NAME, true);
   }
 
+  public void testConversionPreservesSurroundingSentenceSpaces() {
+    String paragraph = "First sentence. Second sentence.\n\n";
+    String option = "Use `$$option$$`. For example:\n";
+    myFixture.configureByText("test.adoc", paragraph + option.replace("$$option", "$$<caret>option"));
+    myFixture.doHighlighting();
+    applySingleQuickFix(NAME);
+    assertEquals(paragraph + option.replace("$$", "++"), myFixture.getEditor().getDocument().getText());
+  }
+
   @Override
   protected String getBasePath() {
     return "inspections/passthrough";

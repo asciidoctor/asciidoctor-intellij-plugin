@@ -150,7 +150,8 @@ class AsciiDocFormattingBlock extends AbstractBlock {
       // ensure a new line at the end of the sentence
       if (!verse && !table && !hardbreaks && isEndOfSentence(child1) && isPartOfSentence(child2)
         && !isTitleInsideTitle(child1)) {
-        return Spacing.createSpacing(0, 0, 1, true, 1);
+        // Indent-only postprocessing cannot insert the newline, so keep a space when sentences stay on one line.
+        return Spacing.createSpacing(1, 1, 1, true, 1);
       }
 
       // ensure exactly one space between parts of one sentence. Remove any newlines
