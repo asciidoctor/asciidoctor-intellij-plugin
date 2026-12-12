@@ -9,6 +9,7 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.20
 
+- Visually align values in consecutive attribute declarations without changing the source
 - Visually align simple single-line table rows without changing the source (#1396)
 - Keep table rows unwrapped when visual table alignment is enabled (IntelliJ 2026.3 and later)
 - Recognize FreeMarker macro calls after AsciiDoc list markers in the preview

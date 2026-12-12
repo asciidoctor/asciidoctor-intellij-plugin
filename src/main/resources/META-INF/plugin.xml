@@ -468,6 +468,10 @@
                                implementationClass="org.asciidoc.intellij.actions.asciidoc.AsciiDocTableAlignmentHints"
                                id="AsciiDocTableAlignmentHints" settingsKeyId="asciidoc.table.alignment"
                                isEnabledByDefault="true"/>
+    <codeInsight.inlayProvider language="AsciiDoc"
+                               implementationClass="org.asciidoc.intellij.actions.asciidoc.AsciiDocAttributeAlignmentHints"
+                               id="AsciiDocAttributeAlignmentHints" settingsKeyId="asciidoc.attribute.alignment"
+                               isEnabledByDefault="true"/>
     <codeStyleSettingsProvider implementation="org.asciidoc.intellij.codeStyle.AsciiDocCodeStyleSettingsProvider"/>
     <moveFileHandler implementation="org.asciidoc.intellij.psi.AsciiDocMoveFileHandler"/>
     <renamePsiElementProcessor implementation="org.asciidoc.intellij.refactoring.AsciiDocRenameFileProcessor" order="first"/>
