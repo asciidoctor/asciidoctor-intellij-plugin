@@ -68,6 +68,7 @@ public final class AsciiDocTable {
   }
 
   private final List<Row> rows = new ArrayList<>();
+  private final List<Integer> separatorOffsets = new ArrayList<>();
   private int columns;
   private boolean headerOption;
   private boolean footerOption;
@@ -98,6 +99,15 @@ public final class AsciiDocTable {
       }
     }
     return null;
+  }
+
+  public static @Nullable AsciiDocTable parseForAlignment(@NotNull PsiElement block, @NotNull String text) {
+    ASTNode node = block.getNode();
+    ASTNode open = node.findChildByType(AsciiDocTokenTypes.BLOCK_DELIMITER);
+    if (open == null || !OPEN_DELIMITER.matcher(open.getText()).matches()) {
+      return null;
+    }
+    return parseBlock(node, open, text, open.getTextRange().getEndOffset());
   }
 
   private static @Nullable AsciiDocTable parseBlock(ASTNode block, ASTNode open, String text, int offset) {
@@ -139,6 +149,7 @@ public final class AsciiDocTable {
         return null;
       }
       int sepStart = sepNode.getTextRange().getStartOffset();
+      table.separatorOffsets.add(sepStart);
       if (i == 0 && !text.substring(bodyStart, sepStart).isBlank()) {
         return null;
       }
@@ -187,6 +198,46 @@ public final class AsciiDocTable {
     table.row = caretCell / table.columns;
     table.col = caretCell % table.columns;
     return table;
+  }
+
+  /**
+   * Returns separator offsets only for simple tables with one complete row per source line.
+   */
+  public @Nullable List<int[]> alignmentRows(@NotNull String text) {
+    if (columns < 2) {
+      return null;
+    }
+    List<int[]> result = new ArrayList<>();
+    int indentation = -1;
+    int previousLine = -1;
+    for (int r = 0; r < rows.size(); r++) {
+      Row current = rows.get(r);
+      if (!current.singleLine) {
+        return null;
+      }
+      int[] offsets = new int[columns];
+      for (int c = 0; c < columns; c++) {
+        Cell cell = current.cells.get(c);
+        if (!cell.spec.isEmpty() || cell.text.chars().anyMatch(Character::isISOControl)) {
+          return null;
+        }
+        offsets[c] = separatorOffsets.get(r * columns + c);
+      }
+      int line = text.lastIndexOf('\n', offsets[0] - 1) + 1;
+      if (line <= previousLine || (indentation != -1 && indentation != offsets[0] - line)
+        || !text.substring(line, offsets[0]).matches(" *")) {
+        return null;
+      }
+      for (int c = 1; c < columns; c++) {
+        if (text.substring(offsets[c - 1], offsets[c]).indexOf('\t') >= 0) {
+          return null;
+        }
+      }
+      indentation = offsets[0] - line;
+      previousLine = line;
+      result.add(offsets);
+    }
+    return result;
   }
 
   private static int countFirstLine(List<Cell> cells, List<String> gaps) {

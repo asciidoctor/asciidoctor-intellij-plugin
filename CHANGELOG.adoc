@@ -9,6 +9,8 @@ This document provides a high-level view of the changes introduced by release.
 
 === 0.45.20
 
+- Visually align simple single-line table rows without changing the source (#1396)
+- Keep table rows unwrapped when visual table alignment is enabled (IntelliJ 2026.3 and later)
 - Recognize FreeMarker macro calls after AsciiDoc list markers in the preview
 - Recognize `+anchor:id[]+` macros as link targets for navigation and reference resolution
 - Preserve spaces between sentences when applying quick fixes such as converting obsolete passthroughs
