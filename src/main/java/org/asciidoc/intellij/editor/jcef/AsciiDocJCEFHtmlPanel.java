@@ -744,7 +744,8 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
             "if ('__IntelliJTools' in window) {" +
             "__IntelliJTools.processLinks && __IntelliJTools.processLinks();" +
             "__IntelliJTools.processImages && __IntelliJTools.processImages();" +
-            "__IntelliJTools.pickSourceLine && __IntelliJTools.pickSourceLine(" + lineCount + ");" +
+            // don't pass the line count, as this might run asynchronously and overwrite a newer value set by scrollToLine()
+            "__IntelliJTools.pickSourceLine && __IntelliJTools.pickSourceLine();" +
             "__IntelliJTools.addCopyButtons && __IntelliJTools.addCopyButtons();" +
             "__IntelliJTools.addRunButtons && __IntelliJTools.addRunButtons();" +
             "}" +
@@ -1119,9 +1120,10 @@ public class AsciiDocJCEFHtmlPanel extends JCEFHtmlPanel implements AsciiDocHtml
    */
   private void scrollToLineInBrowser(int line, int lineCount) {
     try {
+      // the line in the editor is zero-based, while the source lines in the preview are one-based
       getCefBrowser().executeJavaScript(
         "if ('__IntelliJTools' in window) " +
-          "__IntelliJTools.scrollToLine(" + line + ", " + lineCount + ");",
+          "__IntelliJTools.scrollToLine(" + (line + 1) + ", " + lineCount + ");",
         getCefBrowser().getURL(), 0);
 
       getCefBrowser().executeJavaScript(
