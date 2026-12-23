@@ -292,6 +292,35 @@ public class AsciiDocPsiTest extends BasePlatformTestCase {
     assertEquals("source-java", listing.getFenceLanguage());
   }
 
+  public void testListingLanguageAcrossAttributeLines() {
+    assertListingLanguage("[source,json]\n[caption=Example]", "source-json");
+    assertListingLanguage("[caption=Example]\n[source,json]", "source-json");
+    assertListingLanguage("[source,json]\n.Title\n[[example]]\n[caption=Example]", "source-json");
+    assertListingLanguage("[source,json]\n[role=example,python]", "source-python");
+    assertListingLanguage("[source,json]\n[.example,python]", "source-python");
+    assertListingLanguage("[source]\n[language=json]", "source-json");
+    assertListingLanguage("[source,json]\n[language=python]", "source-json");
+    assertListingLanguage("[source,language=json]\n[language=python]", "source-python");
+    assertListingLanguage("[source,json]\n[caption=Example,]", null);
+    assertListingLanguage("[source,json]\n[example]", null);
+  }
+
+  private void assertListingLanguage(String attributes, String language) {
+    PsiFile file = configureByAsciiDoc(attributes + "\n----\n{}\n----\n");
+    AsciiDocListing listing = PsiTreeUtil.getChildOfType(file, AsciiDocListing.class);
+    assertNotNull(attributes, listing);
+    assertEquals(attributes, language, listing.getFenceLanguage());
+  }
+
+  public void testListingValidationOptionOnLaterAttributeLine() {
+    for (String option : new String[]{"opts=novalidate", "%novalidate", "opts=other"}) {
+      PsiFile file = configureByAsciiDoc("[source,json]\n[" + option + "]\n--\n{}\n--\n");
+      AsciiDocListing listing = PsiTreeUtil.getChildOfType(file, AsciiDocListing.class);
+      assertNotNull(option, listing);
+      assertEquals(option, "opts=other".equals(option), listing.validateContent());
+    }
+  }
+
   public void testListingLanguageWithoutSource() {
     PsiFile psiFile = configureByAsciiDoc("[,java]\n----\nfoo\n----\n");
     AsciiDocListing listing = PsiTreeUtil.getChildOfType(psiFile, AsciiDocListing.class);
