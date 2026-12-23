@@ -2,13 +2,13 @@ package org.asciidoc.intellij.editor;
 
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.editor.GenericLineWrapPositionStrategy;
+import com.intellij.openapi.editor.DefaultLineWrapPositionStrategy;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import org.asciidoc.intellij.actions.asciidoc.AsciiDocTableAlignmentHints;
 import org.asciidoc.intellij.lexer.AsciiDocTokenTypes;
 import org.jetbrains.annotations.NotNull;
 
-public final class AsciiDocLineWrapPositionStrategy extends GenericLineWrapPositionStrategy {
+public final class AsciiDocLineWrapPositionStrategy extends DefaultLineWrapPositionStrategy {
   private static final int MAX_SCAN_DISTANCE = 4096;
 
   @Override
