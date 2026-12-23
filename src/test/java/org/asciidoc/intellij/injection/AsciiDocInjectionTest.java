@@ -68,6 +68,18 @@ public class AsciiDocInjectionTest extends LightPlatformCodeInsightFixture4TestC
   }
 
   @Test
+  public void shouldInjectLanguageFromMergedBlockAttributes() {
+    String text = "[caption=Example]\n[source,java]\n.Title\n[[example]]\n[role=example,json]\n--\n{}\n--\n";
+    myFixture.configureByText("a.adoc", text);
+    var host = PsiTreeUtil.findChildOfType(myFixture.getFile(), AsciiDocListing.class);
+    Assert.assertNotNull(host);
+    var injected = InjectedLanguageManager.getInstance(getProject()).getInjectedPsiFiles(host);
+    Assert.assertNotNull(injected);
+    Assert.assertEquals(1, injected.size());
+    Assert.assertEquals("JSON", injected.get(0).first.getLanguage().getID());
+  }
+
+  @Test
   public void shouldOfferTextMateLanguagesInCompletion() {
     myFixture.configureByText("a.adoc", "[source,<caret>]\n----\ncode\n----\n");
     myFixture.completeBasic();

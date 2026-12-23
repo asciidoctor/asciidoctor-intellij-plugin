@@ -3192,6 +3192,30 @@ public class AsciiDocLexerTest extends LexerTestCase {
         AsciiDoc:TEXT ('Text')""");
   }
 
+  public void testOpenBlockStyleAcrossMetadata() {
+    assertOpenBlockType("[source,json]\n.Title\n[[example]]\n[caption=Example]\n--\n{}\n--",
+      AsciiDocTokenTypes.LISTING_BLOCK_DELIMITER);
+    assertOpenBlockType("[source,json]\n[#example]\n[.role]\n--\n{}\n--",
+      AsciiDocTokenTypes.LISTING_BLOCK_DELIMITER);
+    assertOpenBlockType("[source,json]\n\n[caption=Example]\n--\n{}\n--",
+      AsciiDocTokenTypes.BLOCK_DELIMITER);
+    assertOpenBlockType("[source,json]\n.Title\n[example]\n[caption=Example]\n--\n{}\n--",
+      AsciiDocTokenTypes.BLOCK_DELIMITER);
+    assertOpenBlockType("[example]\n.Title\n[caption=Example]\n--\n{}\n--",
+      AsciiDocTokenTypes.BLOCK_DELIMITER);
+  }
+
+  private void assertOpenBlockType(String text, com.intellij.psi.tree.IElementType expected) {
+    Lexer lexer = createLexer();
+    lexer.start(text);
+    int delimiterOffset = text.indexOf("\n--\n") + 1;
+    while (lexer.getTokenType() != null && lexer.getTokenStart() < delimiterOffset) {
+      lexer.advance();
+    }
+    assertEquals(text, delimiterOffset, lexer.getTokenStart());
+    assertEquals(text, expected, lexer.getTokenType());
+  }
+
   public void testListingWithOpenBlockAndSeveralNamedAttributes() {
     doTest("""
         [source,yaml]

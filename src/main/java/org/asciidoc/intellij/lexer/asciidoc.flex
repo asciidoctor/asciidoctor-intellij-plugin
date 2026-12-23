@@ -342,31 +342,46 @@ https://intellij-asciidoc-plugin.ahus1.de/docs/contributors-guide/coder/lexing-a
   }
 
   /**
-   * Block attributes can be spread over several lines, for example <code>[source,yaml]</code> followed
-   * by <code>[caption="Example"]</code>. The style comes from the first attribute of the first line, so
-   * a line that starts with a named attribute must keep the style of the attribute line above it.
+   * Preserve the preceding style when this attribute line has no positional style of its own.
+   * The backward scan accepts intervening titles and anchors and stops at other lines.
    */
   private boolean keepsStyleOfLineAbove() {
-    // the line above must be a block attribute line like [source,yaml], but not an anchor like [[id]]
     int end = getTokenStart() - 1;
     if (end < 0 || zzBuffer.charAt(end) != '\n') {
       return false;
     }
-    int start = end;
-    while (start > 0 && zzBuffer.charAt(start - 1) != '\n') {
-      start--;
+    // Walk past titles and anchors to find the preceding block attribute line.
+    boolean foundAttributes = false;
+    while (end >= 0) {
+      int start = end;
+      while (start > 0 && zzBuffer.charAt(start - 1) != '\n') {
+        start--;
+      }
+      int trimmedEnd = end;
+      while (trimmedEnd > start && (zzBuffer.charAt(trimmedEnd - 1) == ' ' || zzBuffer.charAt(trimmedEnd - 1) == '\t')) {
+        trimmedEnd--;
+      }
+      if (trimmedEnd - start >= 3 && zzBuffer.charAt(start) == '[' && zzBuffer.charAt(trimmedEnd - 1) == ']') {
+        if (zzBuffer.charAt(start + 1) != '[' && zzBuffer.charAt(start + 1) != '#') {
+          foundAttributes = true;
+          break;
+        }
+      } else if (trimmedEnd - start < 2 || zzBuffer.charAt(start) != '.'
+        || zzBuffer.charAt(start + 1) == ' ' || zzBuffer.charAt(start + 1) == '\t') {
+        break;
+      }
+      end = start - 1;
     }
-    while (end > start && (zzBuffer.charAt(end - 1) == ' ' || zzBuffer.charAt(end - 1) == '\t')) {
-      end--;
-    }
-    if (end - start < 3 || zzBuffer.charAt(start) != '[' || zzBuffer.charAt(start + 1) == '['
-      || zzBuffer.charAt(end - 1) != ']') {
+    if (!foundAttributes) {
       return false;
     }
-    // this line must start with a named attribute like caption="Example"
+    // Named attributes and role/option shorthand leave the first positional slot unchanged.
     int pos = getTokenEnd();
     while (pos < zzBuffer.length() && (zzBuffer.charAt(pos) == ' ' || zzBuffer.charAt(pos) == '\t')) {
       pos++;
+    }
+    if (pos < zzBuffer.length() && (zzBuffer.charAt(pos) == '.' || zzBuffer.charAt(pos) == '%')) {
+      return true;
     }
     int nameStart = pos;
     while (pos < zzBuffer.length() && (Character.isLetterOrDigit(zzBuffer.charAt(pos))
