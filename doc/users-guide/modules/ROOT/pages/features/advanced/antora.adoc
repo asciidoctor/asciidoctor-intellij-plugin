@@ -197,10 +197,11 @@ Negation and other advanced micromatch syntax are not supported.
 
 |===
 
+[#antora-atlas-site-manifest-support]
 === Antora Atlas site manifest support
 
 The https://gitlab.com/antora/antora-atlas-extension[Antora Atlas extension] publishes a `site-manifest.json` that lists all components, versions and pages of a site.
-The plugin uses it to work with xrefs to components that are not available in the current project, for example when previewing a single component of a larger site.
+Since version 0.45.16, the plugin uses it to work with xrefs to components that are not available in the current project, for example when previewing a single component of a larger site.
 
 * Pages of the manifest are not reported as unresolved, and a page that is missing in a known component and version is reported with a warning.
 Components that are neither available locally nor listed in a manifest are still reported as unresolved.

@@ -67,7 +67,8 @@ The user can navigate using kbd:[Ctrl+Click] and kbd:[Ctrl+B] from a file name o
 
 // see: AsciiDocDocumentationProvider
 The user can show a quick documentation for the element at the cursor's position using kbd:[Ctrl+Q].
-At the moments this works for attributes (`\{attrib}` and `:attrib:`) both in the editor and when using autocomplete.
+This works for attributes (`\{attrib}` and `:attrib:`) both in the editor and when using autocomplete.
+Since plugin version 0.45.16, it also works for supported macros and their attributes.
 
 // see: AsciiDocBraceMatcher
 The plugin highlights matching braces including symmetric formatting for bold, italic and monospace.
@@ -209,6 +210,7 @@ When the user opens a quote or a bracket, the plugin automatically adds a closin
 === Auto-completion
 
 For references, attributes and images, and several macros like include, image and diagrams it provides auto-completion using kbd:[Ctrl+Space].
+Since plugin version 0.45.16, completion also suggests named attributes and values for supported macros and shows documentation for positional and named attributes.
 Both references and attributes support renaming within a project.
 // see: AsciiDocTriggerAutoCompleteTypedHandler
 Typing characters like kbd:[{], kbd:[<], or kbd:[:] as part of a macro or attribute definition will open the auto-completion dialog as well.
@@ -278,6 +280,10 @@ The editor runs inspections on the content.
 It finds and highlights Markdown-styled headings, horizontal rules or listings as a warning.
 The user can use kbd:[Ctrl+Enter] to quickly convert these to AsciiDoc syntax.
 
+Since plugin version 0.45.13, the editor warns about the deprecated shorthand `+<<file.adoc#anchor,text>>+` for cross-references to another document and offers a quick fix to use `+xref:file.adoc#anchor[text]+`.
+Since 0.45.12, it warns when an Antora `xref:` points to a `page-aliases` alias and offers a quick fix to the current page when possible.
+Also since 0.45.12, a weak warning offers to convert the open block delimiter `--` to the conventional `----` for `[source]` blocks or `+....+` for diagram blocks.
+
 // AsciiDocInspectionSuppressor
 To suppress an inspection for a given line, use the quick-fix to add a comment on the line before:
 
@@ -306,7 +312,7 @@ They insert rows above or below, insert columns left or right, delete the curren
 They work with tables whose cells are on one line (`|a |b`) and tables with one cell per line and a blank line between the rows.
 New rows follow the layout of the neighboring row.
 The plugin updates the `cols` attribute when it changes the columns.
-It doesn't re-align the table.
+It doesn't change the source to align the table; see <<visual-alignment>> for visual alignment in the editor.
 Header and footer rows can't be deleted or moved, and nothing is inserted above the header or below the footer.
 The actions are disabled for tables with column or row spans, a custom `format` or `separator`, nested tables, or `include::` and `ifdef::` lines.
 
@@ -317,7 +323,21 @@ There are no default shortcuts for moving columns; assign your own to "`Move Tab
 
 Editing tables is available since 0.45.13.
 
+[#visual-alignment]
+=== Visual alignment
+
+Since plugin version 0.45.20, the editor can visually align values in consecutive single-line attribute declarations and columns in simple tables without changing the source text.
+Both inlay hints are enabled by default and can be configured under menu:Settings...[Editor > Inlay Hints > AsciiDoc] as "`Align attribute values`" and "`Align simple table columns`".
+Table alignment applies to simple tables with at least two columns and complete, single-line rows.
+It is not applied to tables with spans, nested tables or other unsupported constructs, or while part of the table is folded.
+
+On IntelliJ 2026.3 and later, table rows don't soft-wrap while table alignment is enabled.
+On earlier supported versions, alignment is omitted when rows are soft-wrapped or the padding would cause them to wrap.
+Attribute alignment is also omitted when its padding would cause a line to wrap.
+
 === Refactoring and intentions
+
+Since plugin version 0.45.16, use kbd:[Alt+Enter] to convert supported macro attributes between positional and named forms when a conversion is available.
 
 When the user moves a file or folder that is referenced by a `link:`, `xref:` or `include::` macro, the plugin updates the path in the AsciiDoc files.
 When the user renames it, the plugin updates the name.

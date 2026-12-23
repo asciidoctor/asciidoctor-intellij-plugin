@@ -251,9 +251,10 @@ When the user opens only the content repository, the IDE doesn't know about the 
 To let the IDE know about the attributes in the playbook and to show a preview similar to the real site, add an `.asciidoctorconfig` file in the content repository as outlined in <<outline-of-an-antora-content-repository>> and duplicate the attributes of the Antora playbook in this file.
 See xref:./preparing-a-repository.adoc#provide-hints-for-the-preview-with-asciidoctorconfig[Provide hints for the preview with `.asciidoctorconfig`] for more details.
 +
-If there is more than one content repository, the downside of this approach is that the IDE can't follow navigation links to components outside the repository.
-Also, the page titles of those navigation links won't be rendered in the preview.
-See the next section on how to avoid this.
+With plugin version 0.45.16 or later, configure an xref:features/advanced/antora.adoc#antora-atlas-site-manifest-support[Antora Atlas site manifest] to work with references to components outside the repository.
+The plugin can then validate those references and show published page titles and links in the preview.
+Opening the source files for editing still requires their repositories to be present in the project.
+See the next section for a setup with multiple repositories.
 
 . **Multiple content repositories or a lot of AsciiDoc attributes in the playbook**
 +

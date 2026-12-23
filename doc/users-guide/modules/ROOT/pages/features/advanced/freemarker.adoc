@@ -2,6 +2,7 @@
 :description: Edit and preview AsciiDoc files that are FreeMarker templates.
 
 Some projects, like https://github.com/keycloak/keycloak/tree/main/docs/guides[Keycloak], write their guides as https://freemarker.apache.org/[FreeMarker] templates that generate AsciiDoc, and still name the files `.adoc`.
+The plugin supports these templates in the editor and preview since version 0.45.16.
 
 The plugin treats a file as a template if it contains one of the directives `<#import`, `<#include`, `<#assign`, `<#macro`, `<#function`, `<#ftl`, `<#setting`, `<#noparse`, `<#list`, `<#if` or `<#switch`, or a call of a macro like `<@tmpl.guide`, each at the start of a line.
 Other files are not affected.
@@ -12,16 +13,19 @@ It doesn't interrupt lists, paragraphs or blocks.
 Directives within a line or inside a verbatim block are not highlighted.
 
 Preview::
-Lines with only a directive or macro call are hidden.
-Self-closing macro calls like `<@links.guide id="..."/>` within a line are shown as monospaced text as they are written, also when they are alone on a line, so that you see where content is generated.
+Lines with only a directive or a non-self-closing macro call are hidden unless the macro is expanded.
+Self-closing macro calls that cannot be expanded, like `<@links.guide id="..."/>`, are shown as monospaced text, also when they are alone on a line, so that you see where content is generated.
 All other directives within a line are removed.
 Lines with `<#include "...">` are replaced by an AsciiDoc include of the template file, which is shown neutralized as well.
 Paths starting with a slash are resolved relative to the closest parent folder that contains them, other paths relative to the current file.
 Includes are only resolved within the content root of the project that contains the file, and never outside of it.
 In the editor, use kbd:[Ctrl+Click] on the path of an `<#include>` or `<#import>` to navigate to the file.
-Simple macros of imported templates are expanded: calls that are replaced by one line of text, and macros that wrap content with a line before and a line after it, for example to add conditional content.
-Macros with more complex bodies are shown as before.
-To support the conventions of the Keycloak project, Links in the form `+link:{links_<folder>_<id>_url}[{links_<folder>_<id>_name}]+` are resolved to an `xref:` to the guide `<id>.adoc` below the folder `<folder>`, using its `title="..."` as text, as the attributes are usually generated at build time and not known to the IDE.
-Expressions like `+${...}+` are shown as they are, except for a raw string like `+${r"${NAME}"}+` that templates use to escape an interpolation: it is shown as its content `+${NAME}+`.
-The preview doesn't run FreeMarker, therefore both branches of an `<#if>` and the content of a `<#list>` are shown once, and macros are not expanded.
-The same applies when exporting to HTML, PDF or DOCX.
+The plugin expands supported macros from imported templates, including simple one-line calls and macros that wrap content.
+Since 0.45.18, when a partial is opened on its own, the plugin can also use imports from a template that includes it.
+To support the conventions of the Keycloak project, links in the form `+link:{links_<folder>_<id>_url}[{links_<folder>_<id>_name}]+` are resolved to an `xref:` to the guide `<id>.adoc` below the folder `<folder>`, using its `title="..."` as text.
+Since 0.45.20, supported conditional guide links also honor an explicit title or anchor, including when the macro call follows a list marker.
+Unsupported macro bodies are not evaluated.
+Expressions like `+${...}+` are shown as they are.
+Since 0.45.18, a raw string like `+${r"${NAME}"}+` that templates use to escape an interpolation is shown as its content `+${NAME}+`.
+The preview doesn't run FreeMarker: outside the supported macro expansions, both branches of an `<#if>` and the content of a `<#list>` are shown once.
+Since 0.45.17, the same applies when exporting to HTML, PDF or DOCX.

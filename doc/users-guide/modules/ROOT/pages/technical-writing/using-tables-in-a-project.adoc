@@ -41,6 +41,8 @@ image::technical-writing/intellij-table-dimensions.png[]
 As above, but select menu:Paste Table...[] to paste a table which has been copied, for example, from a spreadsheet program to the clipboard.
 For this to work usually menu:tab[] separator works best.
 Independent of the format the user selects, it is converted to the standard AsciiDoc table when pasted.
+Since plugin version 0.45.16, quoted cells containing line breaks or blank lines stay together, and `|` characters in cell contents are escaped.
+If the first row is used as the header, line breaks in that row are converted to spaces.
 
 image::technical-writing/intellij-table-paste.png[]
 

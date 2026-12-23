@@ -169,9 +169,9 @@ With the following steps, the preview in the IDE might be enhanced sufficiently 
 
 While this comes with the cost of maintaining the playbook's attributes in multiple places, it might still be a viable alternative.
 
-When only a single content repository out of many is checked out, links to components in other repositories will not show the page title, can't be validated in the IDE and can't be navigated to.
-This might change in a future version of the AsciiDoc plugin for IntelliJ once Antora Atlas is supported: With the information stored in the site manifest, the local IDE can retrieve the page titles of the pages in other components together with their links to the final site.
-Follow https://github.com/asciidoctor/asciidoctor-intellij-plugin/issues/1250[GitHub issue #1250] for the progress on this issue.
+With plugin version 0.45.16 or later, configure an xref:features/advanced/antora.adoc#antora-atlas-site-manifest-support[Antora Atlas site manifest] to validate links to other components and show their published page titles and URLs in the preview when only a single content repository is checked out.
+Without a manifest, those pages are not available to the IDE.
+To edit or navigate to their local source files, open their repositories in the project.
 
 It is still a good practice to build a preview for pull requests on the server to see the results for changes before the changes are merged and published to the live site.
 

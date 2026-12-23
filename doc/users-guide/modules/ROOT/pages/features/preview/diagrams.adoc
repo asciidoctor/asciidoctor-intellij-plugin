@@ -115,11 +115,10 @@ The Kroki server has no access to the local file system, so the plugin resolves 
 `+!include+`, `+!includesub+`, `+!include_once+`, `+!include_many+` and `+!includeurl+` directives
 before the diagram is sent (plugin version 0.45.7+, using the include preprocessor of
 asciidoctor-kroki 2.0).
-Relative include paths resolve against the directory of the `.puml` file referenced by the block macro,
-then against each directory in the `kroki-plantuml-include-paths` attribute; `http(s)` includes are fetched
-and inlined as well, only `+<stdlib>+` includes are passed through to the server.
-Diagrams written inline in a `[plantuml]` block have no file location, so only absolute paths and the
-`kroki-plantuml-include-paths` directories work for their includes.
+Since plugin version 0.45.15, relative include paths are searched in the directory of the `.puml` file referenced by the block macro, then in the directories in `kroki-plantuml-include-paths`, and finally in the document's base directory.
+For diagrams written directly in a `[plantuml]` block, relative paths are resolved from the document's base directory.
+Reading local includes follows the Asciidoctor safe mode restrictions, and fetching `http(s)` includes requires `allow-uri-read`.
+PlantUML standard library includes such as `+<C4/C4_Container>+` are passed through to the server.
 
 === Antora resource ids as Kroki diagram targets
 
@@ -134,10 +133,10 @@ PlantUML CLI or the PlantUML integration plugin.
 
 === Placeholders for Kroki diagrams that cannot be rendered
 
-A Kroki diagram can fail in the preview when the block macro's target cannot be resolved or read, or when
-one of its `+!include+` files does not exist.
-In both cases the preview shows a placeholder box instead of an error paragraph or a silently incomplete
-diagram (the Kroki server drops an include it cannot read and renders the rest).
+A Kroki diagram can fail in the preview when the block macro's target cannot be resolved or read, or when a local `+!include+` file cannot be found.
+The preview can show a placeholder box instead of an error paragraph or a silently incomplete diagram.
+Since plugin version 0.45.13, includes provided by the public Kroki server, such as C4-PlantUML files, are left to the server.
+Since 0.45.15, the plugin also leaves unresolved includes to a custom Kroki server, which might provide them.
 The box names the diagram type and the reason, and offers an *Open* link that opens the diagram source in
 the IDE editor -- where the PlantUML integration plugin, if installed, previews the file on its own.
 
@@ -156,7 +155,7 @@ This is currently only supported for Mermaid diagrams, and only for the JCEF pre
 
 Since 0.45.12: Set the theme of a diagram with the `theme` attribute, for example `[mermaid,theme=forest]`.
 The plugin adds the matching `%%{init: {'theme': 'forest'}}%%` directive in front of the diagram.
-GitHub renders Mermaid only for `[source,mermaid]` blocks, so the preview supports them as well as `[mermaid]`.
+Since 0.45.12, the preview also supports `[source,mermaid]` and fenced `mermaid` blocks, as used on GitHub.
 
 == Advanced options
 

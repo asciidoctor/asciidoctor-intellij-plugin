@@ -1,4 +1,6 @@
-In order for Kroki to embed diagrams in the PDF, the attribute `allow-uri-read` needs to be set in the plugin's configuration.
-This allows Asciidoctor to retrieve the diagram and embed it in the PDF.
+Since plugin version 0.45.15, PDF export fetches diagrams from the configured Kroki server during conversion when the safe mode is less restrictive than SECURE.
+If a diagram cannot be fetched, the export reports the failure instead of leaving an unusable remote image link in the PDF.
+In earlier versions, set `allow-uri-read` to allow Asciidoctor to fetch the diagrams.
 
-NOTE: The attribute is set automatically once Kroki for diagrams has been enabled and the plugin is running in the default UNSAFE mode.
+NOTE: The plugin automatically sets `allow-uri-read` when Kroki is enabled in the default UNSAFE mode.
+Remote files referenced by diagram includes still require this attribute.
