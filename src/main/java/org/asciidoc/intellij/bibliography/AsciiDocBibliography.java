@@ -2,6 +2,7 @@ package org.asciidoc.intellij.bibliography;
 
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -51,7 +52,20 @@ public final class AsciiDocBibliography {
    */
   public static @Nullable VirtualFile findFile(@NotNull PsiElement context) {
     VirtualFile moduleDir = AsciiDocUtil.findAntoraModuleDir(context);
-    if (moduleDir == null || moduleDir.getParent() == null || moduleDir.getParent().getParent() == null) {
+    if (moduleDir == null) {
+      return null;
+    }
+    return findFile(context.getProject(), moduleDir);
+  }
+
+  /**
+   * The bibliography file of the Antora component of a module. Needs read access, as it reads the
+   * <code>antora.yml</code> via the PSI.
+   *
+   * @return the file, or null if the file doesn't exist
+   */
+  public static @Nullable VirtualFile findFile(@NotNull Project project, @NotNull VirtualFile moduleDir) {
+    if (moduleDir.getParent() == null || moduleDir.getParent().getParent() == null) {
       return null;
     }
     VirtualFile componentDir = moduleDir.getParent().getParent();
@@ -59,14 +73,14 @@ public final class AsciiDocBibliography {
     if (descriptor == null) {
       return null;
     }
-    String database = readDatabase(context, descriptor);
+    String database = readDatabase(project, descriptor);
     VirtualFile file = componentDir.findFileByRelativePath(database);
     return file != null && !file.isDirectory() ? file : null;
   }
 
-  private static String readDatabase(PsiElement context, VirtualFile descriptor) {
+  private static String readDatabase(Project project, VirtualFile descriptor) {
     try {
-      Map<String, Object> antora = AsciiDocWrapper.readAntoraYaml(context.getProject(), descriptor);
+      Map<String, Object> antora = AsciiDocWrapper.readAntoraYaml(project, descriptor);
       if (antora.get("asciidoc") instanceof Map<?, ?> asciidoc
         && asciidoc.get("attributes") instanceof Map<?, ?> attributes
         && attributes.get(DATABASE_ATTRIBUTE) instanceof String value) {
@@ -86,25 +100,43 @@ public final class AsciiDocBibliography {
    * The entries of a bibliography file, including unsaved changes in the editor.
    */
   public static @NotNull List<BibTexEntry> entries(@NotNull VirtualFile file) {
-    Document document = FileDocumentManager.getInstance().getCachedDocument(file);
-    long stamp = document != null ? document.getModificationStamp() : file.getModificationStamp();
+    long stamp = stamp(file);
     CachedEntries cached = file.getUserData(KEY_ENTRIES);
     if (cached != null && cached.stamp() == stamp) {
       return cached.entries();
     }
-    CharSequence text;
-    if (document != null) {
-      text = document.getImmutableCharSequence();
-    } else {
-      try {
-        text = VfsUtilCore.loadText(file);
-      } catch (IOException e) {
-        return Collections.emptyList();
-      }
+    CharSequence text = text(file);
+    if (text == null) {
+      return Collections.emptyList();
     }
     List<BibTexEntry> entries = Collections.unmodifiableList(BibTexScanner.scan(text));
     file.putUserData(KEY_ENTRIES, new CachedEntries(stamp, entries));
     return entries;
+  }
+
+  /**
+   * A value that changes when the content of the file changes, including unsaved changes in the editor.
+   */
+  public static long stamp(@NotNull VirtualFile file) {
+    Document document = FileDocumentManager.getInstance().getCachedDocument(file);
+    return document != null ? document.getModificationStamp() : file.getModificationStamp();
+  }
+
+  /**
+   * The content of the file, including unsaved changes in the editor.
+   *
+   * @return null if the file can't be read
+   */
+  public static @Nullable CharSequence text(@NotNull VirtualFile file) {
+    Document document = FileDocumentManager.getInstance().getCachedDocument(file);
+    if (document != null) {
+      return document.getImmutableCharSequence();
+    }
+    try {
+      return VfsUtilCore.loadText(file);
+    } catch (IOException e) {
+      return null;
+    }
   }
 
   public static @Nullable BibTexEntry find(@NotNull VirtualFile file, @NotNull String id) {
