@@ -1,6 +1,8 @@
 package org.asciidoc.intellij.bibliography;
 
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiReference;
 import org.asciidoc.intellij.inspections.AsciiDocCodeInsightFixtureTestCase;
 
 /**
@@ -62,13 +64,43 @@ public abstract class AsciiDocBibliographyTestBase extends AsciiDocCodeInsightFi
    * Open a page of the Antora component. The marker <code>&lt;caret&gt;</code> positions the caret.
    */
   protected void open(String textWithCaret) {
+    open("modules/ROOT/pages/test", textWithCaret);
+  }
+
+  /**
+   * Open a page that is not in an Antora module, in a directory below the project root.
+   */
+  protected void openPlain(String directory, String textWithCaret) {
+    open(directory + "/page", textWithCaret);
+  }
+
+  private void open(String pathWithoutSuffix, String textWithCaret) {
     String marker = "<caret>";
     int caret = textWithCaret.indexOf(marker);
     String content = textWithCaret.replace(marker, "");
-    PsiFile file = myFixture.addFileToProject("modules/ROOT/pages/test" + counter++ + ".adoc", content);
+    PsiFile file = myFixture.addFileToProject(pathWithoutSuffix + counter++ + ".adoc", content);
     myFixture.configureFromExistingVirtualFile(file.getVirtualFile());
     if (caret >= 0) {
       myFixture.getEditor().getCaretModel().moveToOffset(caret);
+    }
+  }
+
+  protected PsiReference referenceAtCaret() {
+    PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+    assertNotNull("no reference at the caret", reference);
+    return reference;
+  }
+
+  protected AsciiDocBibliographyEntryElement resolveAtCaret() {
+    PsiElement target = referenceAtCaret().resolve();
+    assertInstanceOf(target, AsciiDocBibliographyEntryElement.class);
+    return (AsciiDocBibliographyEntryElement) target;
+  }
+
+  protected void assertUnresolved() {
+    PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+    if (reference != null) {
+      assertNull(reference.resolve());
     }
   }
 

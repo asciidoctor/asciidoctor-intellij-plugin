@@ -19,25 +19,39 @@ import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Access to the bibliography that is configured for an AsciiDoc file, and to the identifiers in a
  * <code>cite:</code> macro.
  * <p>
- * The bibliography is configured in the <code>antora.yml</code> of the Antora component with the attribute
- * <code>bibliography-database</code>, relative to the component. The default is <code>bibliography.bib</code>.
+ * The bibliography is the file named by the attribute <code>bibliography-database</code>. The attribute is set in the
+ * header of the page, or in the <code>antora.yml</code> of the Antora component. The header has precedence.
+ * In an Antora component, the file is relative to the component and the default is <code>bibliography.bib</code>.
+ * Outside of Antora, the file is relative to the page, and there is no default.
+ * The attribute <code>bibliography-page</code> is looked up in the same way.
+ * <p>
  * The macro supports exactly one source: <code>cite:[&lt;id&gt;]</code> or
  * <code>cite:[&lt;id&gt;, &lt;locator&gt;=&lt;value&gt;]</code>.
  */
 public final class AsciiDocBibliography {
   public static final String MACRO_NAME = "cite";
   public static final String DATABASE_ATTRIBUTE = "bibliography-database";
+  public static final String PAGE_ATTRIBUTE = "bibliography-page";
   public static final String DEFAULT_DATABASE = "bibliography.bib";
 
   private static final String MACRO_PREFIX = MACRO_NAME + ":[";
   private static final Key<CachedEntries> KEY_ENTRIES = new Key<>("asciidoc-bibliography-entries");
+  private static final Pattern HEADER_ATTRIBUTE = Pattern.compile("^:([A-Za-z0-9_][A-Za-z0-9_-]*):(?:\\s+(.*))?$");
+  private static final Pattern REFERENCE = Pattern.compile("\\{([A-Za-z0-9_][A-Za-z0-9_-]*)}");
+  private static final Pattern UNSET_ATTRIBUTE =
+    Pattern.compile("^:(?:!([A-Za-z0-9_][A-Za-z0-9_-]*)|([A-Za-z0-9_][A-Za-z0-9_-]*)!):\\s*$");
+  private static final Pattern ABSOLUTE_WINDOWS_PATH = Pattern.compile("^[A-Za-z]:/.*");
+  private static final int MAX_REFERENCE_DEPTH = 10;
 
   private AsciiDocBibliography() {
   }
@@ -46,54 +60,231 @@ public final class AsciiDocBibliography {
   }
 
   /**
-   * The bibliography file of the Antora component of an element.
+   * The attributes of the file that Asciidoctor sets for a document: <code>docfile</code>, <code>docdir</code>,
+   * <code>docname</code> and <code>docfilesuffix</code>.
    *
-   * @return the file, or null if the element is not in an Antora module or the file doesn't exist
+   * @param docfile the path of the file, with forward slashes
    */
-  public static @Nullable VirtualFile findFile(@NotNull PsiElement context) {
-    VirtualFile moduleDir = AsciiDocUtil.findAntoraModuleDir(context);
-    if (moduleDir == null) {
-      return null;
-    }
-    return findFile(context.getProject(), moduleDir);
+  public static @NotNull Map<String, String> builtIns(@NotNull String docfile) {
+    int slash = docfile.lastIndexOf('/');
+    String dir = slash == -1 ? "" : docfile.substring(0, slash);
+    String name = slash == -1 ? docfile : docfile.substring(slash + 1);
+    int dot = name.lastIndexOf('.');
+    Map<String, String> result = new HashMap<>();
+    result.put("docfile", docfile);
+    result.put("docdir", dir);
+    result.put("docname", dot == -1 ? name : name.substring(0, dot));
+    result.put("docfilesuffix", dot == -1 ? "" : name.substring(dot));
+    return result;
   }
 
   /**
-   * The bibliography file of the Antora component of a module. Needs read access, as it reads the
-   * <code>antora.yml</code> via the PSI.
+   * Expand the references to attributes ({@code {name}}) in the value of an attribute of the header of a page.
+   * Unknown references are left as they are.
    *
-   * @return the file, or null if the file doesn't exist
+   * @param header   the attributes of the header, not expanded
+   * @param builtIns the attributes of the file, see {@link #builtIns(String)}
    */
-  public static @Nullable VirtualFile findFile(@NotNull Project project, @NotNull VirtualFile moduleDir) {
-    if (moduleDir.getParent() == null || moduleDir.getParent().getParent() == null) {
+  public static @NotNull String expand(@NotNull String value, @NotNull Map<String, String> header,
+                                       @NotNull Map<String, String> builtIns) {
+    return expand(value, header, builtIns, 0);
+  }
+
+  private static String expand(String value, Map<String, String> header, Map<String, String> builtIns, int depth) {
+    if (depth >= MAX_REFERENCE_DEPTH || value.indexOf('{') == -1) {
+      return value;
+    }
+    Matcher matcher = REFERENCE.matcher(value);
+    StringBuilder result = new StringBuilder();
+    while (matcher.find()) {
+      String name = matcher.group(1);
+      String replacement = builtIns.get(name);
+      if (replacement == null && header.get(name) != null) {
+        replacement = expand(header.get(name), header, builtIns, depth + 1);
+      }
+      matcher.appendReplacement(result, Matcher.quoteReplacement(replacement == null ? matcher.group() : replacement));
+    }
+    matcher.appendTail(result);
+    return result.toString();
+  }
+
+  /**
+   * Whether a path is absolute. Paths are written with forward slashes, also on Windows.
+   */
+  static boolean isAbsolute(@NotNull String path) {
+    return path.startsWith("/") || ABSOLUTE_WINDOWS_PATH.matcher(path).matches();
+  }
+
+  /**
+   * The attributes at the top of a page, before the first content. This includes the header of a page and
+   * attribute entries that follow it, also separated by blank lines, as they apply to the whole page. This also
+   * covers a partial without a title. Line comments are skipped. The scan stops at the first other line, for example
+   * a section title or a paragraph. The values are not resolved, so a value like <code>{docfile}</code> is returned
+   * as it is written.
+   */
+  public static @NotNull Map<String, String> headerAttributes(@NotNull CharSequence text) {
+    Map<String, String> result = new HashMap<>();
+    int length = text.length();
+    int start = length > 0 && text.charAt(0) == '\uFEFF' ? 1 : 0;
+    boolean titleSeen = false;
+    // the author and the revision line may follow the title directly
+    int linesAfterTitle = -1;
+    while (start < length) {
+      int end = start;
+      while (end < length && text.charAt(end) != '\n') {
+        end++;
+      }
+      int lineEnd = end > start && text.charAt(end - 1) == '\r' ? end - 1 : end;
+      String line = text.subSequence(start, lineEnd).toString();
+      start = end + 1;
+      if (line.isBlank()) {
+        linesAfterTitle = -1;
+        continue;
+      }
+      if (line.startsWith("//") && !line.startsWith("////")) {
+        continue;
+      }
+      Matcher matcher = HEADER_ATTRIBUTE.matcher(line);
+      if (matcher.matches()) {
+        result.put(matcher.group(1), matcher.group(2) == null ? "" : matcher.group(2).trim());
+        linesAfterTitle = -1;
+        continue;
+      }
+      Matcher unset = UNSET_ATTRIBUTE.matcher(line);
+      if (unset.matches()) {
+        result.remove(unset.group(1) != null ? unset.group(1) : unset.group(2));
+        linesAfterTitle = -1;
+        continue;
+      }
+      if (!titleSeen && line.startsWith("= ")) {
+        titleSeen = true;
+        linesAfterTitle = 0;
+        continue;
+      }
+      if (linesAfterTitle >= 0 && linesAfterTitle < 2 && !line.startsWith("=")) {
+        linesAfterTitle++;
+        continue;
+      }
+      break;
+    }
+    return result;
+  }
+
+  /**
+   * The bibliography file of the page of an element, see the description of this class.
+   *
+   * @return the file, or null if no bibliography is configured or the file doesn't exist
+   */
+  public static @Nullable VirtualFile findFile(@NotNull PsiElement context) {
+    PsiFile file = context.getContainingFile();
+    if (file == null) {
+      return null;
+    }
+    PsiFile original = file.getOriginalFile();
+    Map<String, String> header = headerAttributes(original.getViewProvider().getContents());
+    VirtualFile pageFile = original.getVirtualFile();
+    String database = header.get(DATABASE_ATTRIBUTE);
+    if (database != null && pageFile != null) {
+      database = expand(database, header, builtIns(pageFile.getPath()));
+    }
+    return findFile(context.getProject(), AsciiDocUtil.findAntoraModuleDir(context),
+      pageFile == null ? null : pageFile.getParent(), database);
+  }
+
+  /**
+   * The bibliography file of a page. Needs read access, as it reads the <code>antora.yml</code> via the PSI.
+   *
+   * @param moduleDir      the Antora module of the page, or null if the page is not in an Antora module
+   * @param pageDir        the directory of the page, used if the page is not in an Antora module
+   * @param headerDatabase the value of the attribute in the header of the page, or null
+   * @return the file, or null if no bibliography is configured or the file doesn't exist
+   */
+  public static @Nullable VirtualFile findFile(@NotNull Project project, @Nullable VirtualFile moduleDir,
+                                               @Nullable VirtualFile pageDir, @Nullable String headerDatabase) {
+    String database = normalize(headerDatabase);
+    VirtualFile componentDir = componentDir(moduleDir);
+    VirtualFile baseDir = componentDir != null ? componentDir : pageDir;
+    if (componentDir != null) {
+      if (database == null) {
+        database = normalize(readAntoraAttribute(project, componentDir, DATABASE_ATTRIBUTE));
+      }
+      if (database == null) {
+        database = DEFAULT_DATABASE;
+      }
+    }
+    if (database == null || baseDir == null) {
+      return null;
+    }
+    VirtualFile file = isAbsolute(database)
+      ? baseDir.getFileSystem().findFileByPath(database)
+      : baseDir.findFileByRelativePath(database);
+    return file != null && !file.isDirectory() ? file : null;
+  }
+
+  /**
+   * The value of the attribute <code>bibliography-page</code> for a page: the header of the page has precedence over
+   * the <code>antora.yml</code>. The value is a resource ID, or <code>{docfile}</code> for the page itself.
+   * Needs read access, as it reads the <code>antora.yml</code> via the PSI.
+   *
+   * @return null if there is none
+   */
+  public static @Nullable String pageReference(@NotNull Project project, @Nullable VirtualFile moduleDir,
+                                               @NotNull Map<String, String> header) {
+    String page = normalizeValue(header.get(PAGE_ATTRIBUTE));
+    VirtualFile componentDir = componentDir(moduleDir);
+    if (page == null && componentDir != null) {
+      page = normalizeValue(readAntoraAttribute(project, componentDir, PAGE_ATTRIBUTE));
+    }
+    return page;
+  }
+
+  private static @Nullable VirtualFile componentDir(@Nullable VirtualFile moduleDir) {
+    if (moduleDir == null || moduleDir.getParent() == null || moduleDir.getParent().getParent() == null) {
       return null;
     }
     VirtualFile componentDir = moduleDir.getParent().getParent();
+    return componentDir.findChild(AsciiDocUtil.ANTORA_YML) == null ? null : componentDir;
+  }
+
+  private static @Nullable String readAntoraAttribute(Project project, VirtualFile componentDir, String name) {
     VirtualFile descriptor = componentDir.findChild(AsciiDocUtil.ANTORA_YML);
     if (descriptor == null) {
       return null;
     }
-    String database = readDatabase(project, descriptor);
-    VirtualFile file = componentDir.findFileByRelativePath(database);
-    return file != null && !file.isDirectory() ? file : null;
-  }
-
-  private static String readDatabase(Project project, VirtualFile descriptor) {
     try {
       Map<String, Object> antora = AsciiDocWrapper.readAntoraYaml(project, descriptor);
       if (antora.get("asciidoc") instanceof Map<?, ?> asciidoc
         && asciidoc.get("attributes") instanceof Map<?, ?> attributes
-        && attributes.get(DATABASE_ATTRIBUTE) instanceof String value) {
-        // like in the Antora extension: "@" marks a soft-set attribute, and "./" is optional
-        String normalized = value.trim().replaceFirst("@$", "").replaceFirst("^\\./", "");
-        if (!normalized.isEmpty()) {
-          return normalized;
-        }
+        && attributes.get(name) instanceof String value) {
+        return value;
       }
     } catch (YAMLException ignored) {
       // use the default
     }
-    return DEFAULT_DATABASE;
+    return null;
+  }
+
+  /**
+   * A value as the Antora extension reads it: a trailing "@" marks a soft-set attribute and is not part of the value.
+   */
+  private static @Nullable String normalizeValue(@Nullable String value) {
+    if (value == null) {
+      return null;
+    }
+    String normalized = value.trim().replaceFirst("@$", "").trim();
+    return normalized.isEmpty() ? null : normalized;
+  }
+
+  /**
+   * A path as the Antora extension reads it: "./" at the start is optional.
+   */
+  private static @Nullable String normalize(@Nullable String path) {
+    String value = normalizeValue(path);
+    if (value == null) {
+      return null;
+    }
+    String normalized = value.replaceFirst("^\\./", "");
+    return normalized.isEmpty() ? null : normalized;
   }
 
   /**

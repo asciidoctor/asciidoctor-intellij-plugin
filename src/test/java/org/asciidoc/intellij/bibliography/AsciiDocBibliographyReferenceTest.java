@@ -1,6 +1,5 @@
 package org.asciidoc.intellij.bibliography;
 
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
 
 /**
@@ -86,24 +85,5 @@ public class AsciiDocBibliographyReferenceTest extends AsciiDocBibliographyTestB
     component(null);
     open("kbd:[New<caret>ell1991]");
     assertNull(myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()));
-  }
-
-  private PsiReference referenceAtCaret() {
-    PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
-    assertNotNull("no reference at the caret", reference);
-    return reference;
-  }
-
-  private AsciiDocBibliographyEntryElement resolveAtCaret() {
-    PsiElement target = referenceAtCaret().resolve();
-    assertInstanceOf(target, AsciiDocBibliographyEntryElement.class);
-    return (AsciiDocBibliographyEntryElement) target;
-  }
-
-  private void assertUnresolved() {
-    PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
-    if (reference != null) {
-      assertNull(reference.resolve());
-    }
   }
 }

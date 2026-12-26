@@ -6,7 +6,6 @@ import org.asciidoctor.extension.Format;
 import org.asciidoctor.extension.FormatType;
 import org.asciidoctor.extension.InlineMacroProcessor;
 import org.asciidoctor.extension.Name;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,9 +32,15 @@ public class AsciiDocCiteMacroProcessor extends InlineMacroProcessor {
         Map.of("type", ":unquoted"));
     }
     String text = ARROW + citation;
-    String page = page(parent);
+    String page = PreviewBibliography.page();
     if (page == null) {
       return createPhraseNode(parent, "quoted", text, new HashMap<>(), Map.of("type", ":unquoted"));
+    }
+    if (PreviewBibliography.isCurrentPage(page)) {
+      // the bibliography is on this page
+      Map<String, Object> local = new HashMap<>();
+      local.put("refid", "cite-" + id);
+      return createPhraseNode(parent, "anchor", text, local, Map.of("type", ":xref", "target", "#cite-" + id));
     }
     // like the target of an xref: the page as it is known in the output, which is resolved afterwards
     String path = page.endsWith(".adoc") ? page.substring(0, page.length() - ".adoc".length()) + ".html" : page;
@@ -60,15 +65,5 @@ public class AsciiDocCiteMacroProcessor extends InlineMacroProcessor {
     String text = first == null ? "" : first.toString();
     int comma = text.indexOf(',');
     return (comma == -1 ? text : text.substring(0, comma)).trim();
-  }
-
-  private static @Nullable String page(StructuralNode parent) {
-    Object page = parent.getDocument().getAttribute("bibliography-page");
-    if (page == null) {
-      return null;
-    }
-    // a trailing "@" marks a soft-set attribute
-    String value = page.toString().trim().replaceFirst("@$", "");
-    return value.isEmpty() ? null : value;
   }
 }

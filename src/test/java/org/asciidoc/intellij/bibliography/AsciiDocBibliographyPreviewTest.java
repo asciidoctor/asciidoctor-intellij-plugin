@@ -75,9 +75,13 @@ public class AsciiDocBibliographyPreviewTest extends BasePlatformTestCase {
   }
 
   private String render(String text) {
+    return render("test.adoc", text);
+  }
+
+  private String render(String name, String text) {
     VirtualFile pagesVf = LocalFileSystem.getInstance().findFileByIoFile(pages);
     assertThat(pagesVf).isNotNull();
-    AsciiDocWrapper wrapper = new AsciiDocWrapper(getProject(), pagesVf, null, "test.adoc");
+    AsciiDocWrapper wrapper = new AsciiDocWrapper(getProject(), pagesVf, null, name);
     return wrapper.render(text, Collections.emptyList());
   }
 
@@ -151,6 +155,167 @@ public class AsciiDocBibliographyPreviewTest extends BasePlatformTestCase {
     assertThat(baseVf).isNotNull();
     String html = render("cite:[Newell1991]\n\nbibliography::[]\n");
     assertThat(html).contains("↳[Newell1991?]").contains("Bibliography not found");
+  }
+
+  private static final String CUSTOM_BIB = """
+    @misc{Custom2020,
+      author = {Cc, Dd},
+      title = {Custom},
+      year = {2020}
+    }
+    """;
+
+  private void addToComponent(String name, String content) throws IOException {
+    Files.writeString(new File(base, name).toPath(), content, UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+  }
+
+  /**
+   * A directory without an Antora module, with the pages in the directory itself.
+   */
+  private void plain(String bibName, String bib) throws IOException {
+    base = new File(System.getProperty("java.io.tmpdir"), "bibliography-preview-" + System.nanoTime());
+    pages = base;
+    assertThat(base.mkdirs()).isTrue();
+    Files.writeString(new File(base, bibName).toPath(), bib, UTF_8);
+    VirtualFile baseVf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base);
+    assertThat(baseVf).isNotNull();
+    VfsUtil.markDirtyAndRefresh(false, true, true, baseVf);
+  }
+
+  public void testHeaderDatabaseOverridesTheDefaultDatabase() throws Exception {
+    component("", BIB);
+    addToComponent("custom.bib", CUSTOM_BIB);
+    String html = render(":bibliography-database: custom.bib\n\ncite:[Custom2020] and cite:[Newell1991]\n");
+    assertThat(html).contains("↳(Cc, 2020)").contains("↳[Newell1991?]");
+  }
+
+  public void testHeaderDatabaseOverridesTheDatabaseOfTheAntoraYaml() throws Exception {
+    component("    bibliography-database: ./literatur.bib\n", null);
+    addToComponent("other.bib", BIB);
+    String html = render("= Title\n:bibliography-database: other.bib\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("↳(Newell, 1991)");
+  }
+
+  public void testHeaderDatabaseIsUsedForTheBibliographyToo() throws Exception {
+    component("", BIB);
+    addToComponent("custom.bib", CUSTOM_BIB);
+    String html = render(":bibliography-database: custom.bib\n\nbibliography::[]\n");
+    assertThat(html).contains("<dt id=\"cite-Custom2020\">").doesNotContain("cite-Newell1991");
+  }
+
+  public void testAttributeAfterTheHeaderIsIgnored() throws Exception {
+    component("", BIB);
+    addToComponent("custom.bib", CUSTOM_BIB);
+    String html = render("= Title\n\ntext\n\n:bibliography-database: custom.bib\n\ncite:[Custom2020]\n");
+    assertThat(html).contains("↳[Custom2020?]");
+  }
+
+  public void testHeaderPageOverridesThePageOfTheAntoraYaml() throws Exception {
+    component("    bibliography-page: bibliography.adoc\n", BIB);
+    Files.writeString(new File(pages, "other.adoc").toPath(), "= Other\n\nbibliography::[]\n", UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+    String html = render(":bibliography-page: other.adoc\n\ncite:[Newell1991]\n");
+    assertThat(html).containsPattern("<a href=\"other.html#cite-Newell1991\">↳\\(Newell, 1991\\)</a>");
+  }
+
+  public void testDocfileAsPageLinksToTheCurrentPage() throws Exception {
+    component("    bibliography-page: bibliography.adoc\n", BIB);
+    String html = render(":bibliography-page: {docfile}\n\ncite:[Newell1991]\n\nbibliography::[]\n");
+    assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
+    assertThat(html).contains("<dt id=\"cite-Newell1991\">");
+  }
+
+  public void testDocfileInTheAntoraYamlIsNotResolved() throws Exception {
+    component("    bibliography-page: \"{docfile}\"\n", BIB);
+    String html = render("cite:[Aa2017]\n");
+    assertThat(html).doesNotContain("<a href=\"#cite-Aa2017\">");
+  }
+
+  public void testDocdirInTheHeaderIsTheDirectoryOfThePage() throws Exception {
+    component("", null);
+    Files.writeString(new File(pages, "refs.bib").toPath(), BIB, UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+    String html = render(":bibliography-database: {docdir}/refs.bib\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("↳(Newell, 1991)");
+  }
+
+  public void testDocdirInTheHeaderWithoutAntora() throws Exception {
+    plain("refs.bib", BIB);
+    String html = render(":bibliography-database: {docdir}/refs.bib\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("↳(Newell, 1991)");
+  }
+
+  public void testReferenceToAnotherAttributeOfTheHeader() throws Exception {
+    plain("refs.bib", BIB);
+    String html = render(":bib-name: refs\n:bibliography-database: {bib-name}.bib\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("↳(Newell, 1991)");
+  }
+
+  public void testReferencesInTheAntoraYamlAreNotResolved() throws Exception {
+    component("    bibliography-database: \"{docdir}/refs.bib\"\n", null);
+    Files.writeString(new File(pages, "refs.bib").toPath(), BIB, UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+    String html = render("cite:[Newell1991]\n");
+    assertThat(html).contains("↳[Newell1991?]");
+  }
+
+  public void testPageThatResolvesToTheCurrentPageIsLocal() throws Exception {
+    component("", BIB);
+    String html = render(":bibliography-page: {docname}.adoc\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
+    html = render(":bibliography-page: {docdir}/test.adoc\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
+  }
+
+  public void testPageOfTheAntoraYamlThatIsTheCurrentPageIsLocal() throws Exception {
+    component("    bibliography-page: bibliography.adoc\n", BIB);
+    String html = render("bibliography.adoc", "cite:[Newell1991]\n\nbibliography::[]\n");
+    assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
+    assertThat(html).doesNotContain("bibliography.html");
+  }
+
+  public void testPageOfAnotherPageIsNotLocal() throws Exception {
+    component("    bibliography-page: bibliography.adoc\n", BIB);
+    String html = render("cite:[Newell1991]\n");
+    assertThat(html).doesNotContain("<a href=\"#cite-Newell1991\">").contains("bibliography.html#cite-Newell1991");
+  }
+
+  public void testPageThatResolvesToAnotherPageWithoutAntoraIsNotLocal() throws Exception {
+    plain("refs.bib", BIB);
+    String html = render(":bibliography-database: refs.bib\n:bibliography-page: {docdir}/other.adoc\n\ncite:[Newell1991]\n");
+    assertThat(html).doesNotContain("<a href=\"#cite-Newell1991\">").contains("other.html#cite-Newell1991");
+  }
+
+  public void testHeaderDatabaseWithoutAntoraIsRelativeToThePage() throws Exception {
+    plain("refs.bib", BIB);
+    String html = render(":bibliography-database: refs.bib\n\ncite:[Newell1991]\n\nbibliography::[]\n");
+    assertThat(html).contains("↳(Newell, 1991)").contains("<dt id=\"cite-Aa2017\">");
+    assertThat(html).doesNotContain("Bibliography not found").doesNotContain("<a ");
+  }
+
+  public void testDocfileWithoutAntoraLinksToTheCurrentPage() throws Exception {
+    plain("refs.bib", BIB);
+    String html = render(":bibliography-database: refs.bib\n:bibliography-page: {docfile}\n\ncite:[Newell1991]\n");
+    assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
+  }
+
+  public void testWithoutAntoraAndWithoutAttributeThereIsNoDefaultDatabase() throws Exception {
+    plain("bibliography.bib", BIB);
+    String html = render("cite:[Newell1991]\n");
+    assertThat(html).contains("↳[Newell1991?]");
+  }
+
+  public void testDocdirInAPartialWithAttributesSeparatedByBlankLines() throws Exception {
+    component("", null);
+    File partials = new File(base, "modules/ROOT/partials/methodik");
+    assertThat(partials.mkdirs()).isTrue();
+    Files.writeString(new File(partials, "t.bib").toPath(), BIB, UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+    pages = partials;
+    String html = render("chapter.adoc",
+      ":translate: x\n\n:bibliography-database: {docdir}/t.bib\n\n== Section\n\nText cite:[Newell1991].\n");
+    assertThat(html).contains("↳(Newell, 1991)");
   }
 
   public void testPreviewIsStableWhenTheBibliographyChanges() throws Exception {

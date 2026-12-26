@@ -62,6 +62,20 @@ public class AntoraReferenceAdapter {
     return antoraModuleDir;
   }
 
+  /**
+   * The directory of the page that is currently rendered, or null if no page is rendered.
+   */
+  public static @Nullable File getFileBaseDir() {
+    return fileBaseDir;
+  }
+
+  /**
+   * The file name of the page that is currently rendered, or null if no page is rendered.
+   */
+  public static @Nullable String getFileName() {
+    return name;
+  }
+
   public static void convertInlineAnchor(RubyObject node) {
     convertAntora(node, "inline_anchor");
   }
