@@ -15,7 +15,7 @@ public class AsciiDocBibliographyMacroProcessor extends BlockMacroProcessor {
 
   @Override
   public StructuralNode process(StructuralNode parent, String target, Map<String, Object> attributes) {
-    BibliographyRenderer renderer = PreviewBibliography.renderer();
+    BibliographyRenderer renderer = PreviewBibliography.renderer(parent.getDocument().getAttribute(AsciiDocBibliography.DATABASE_ATTRIBUTE));
     if (renderer == null) {
       return createBlock(parent, "pass", "<p class=\"bibliography-missing\">Bibliography not found</p>");
     }

@@ -190,11 +190,22 @@ public class AsciiDocBibliographyPreviewTest extends BasePlatformTestCase {
     assertThat(html).contains("↳(Cc, 2020)").contains("↳[Newell1991?]");
   }
 
-  public void testHeaderDatabaseOverridesTheDatabaseOfTheAntoraYaml() throws Exception {
+  public void testDatabaseOfTheAntoraYamlWinsOverThePage() throws Exception {
+    // antora.yml sets the attribute hard, as Antora passes it to Asciidoctor
     component("    bibliography-database: ./literatur.bib\n", null);
+    addToComponent("literatur.bib", CUSTOM_BIB);
+    addToComponent("other.bib", BIB);
+    String html = render("= Title\n:bibliography-database: other.bib\n\ncite:[Newell1991] cite:[Custom2020]\n");
+    assertThat(html).contains("↳[Newell1991?]").contains("↳(Cc, 2020)");
+  }
+
+  public void testPageOverridesASoftSetDatabaseOfTheAntoraYaml() throws Exception {
+    component("    bibliography-database: ./literatur.bib@\n", null);
+    addToComponent("literatur.bib", CUSTOM_BIB);
     addToComponent("other.bib", BIB);
     String html = render("= Title\n:bibliography-database: other.bib\n\ncite:[Newell1991]\n");
     assertThat(html).contains("↳(Newell, 1991)");
+    assertThat(render("cite:[Custom2020]\n")).contains("↳(Cc, 2020)");
   }
 
   public void testHeaderDatabaseIsUsedForTheBibliographyToo() throws Exception {
@@ -204,15 +215,23 @@ public class AsciiDocBibliographyPreviewTest extends BasePlatformTestCase {
     assertThat(html).contains("<dt id=\"cite-Custom2020\">").doesNotContain("cite-Newell1991");
   }
 
-  public void testAttributeAfterTheHeaderIsIgnored() throws Exception {
+  public void testAttributeInTheBodyAppliesFromItsPosition() throws Exception {
     component("", BIB);
     addToComponent("custom.bib", CUSTOM_BIB);
-    String html = render("= Title\n\ntext\n\n:bibliography-database: custom.bib\n\ncite:[Custom2020]\n");
-    assertThat(html).contains("↳[Custom2020?]");
+    String html = render("= Title\n\ncite:[Custom2020]\n\n:bibliography-database: custom.bib\n\ncite:[Custom2020]\n");
+    assertThat(html).contains("↳[Custom2020?]").contains("↳(Cc, 2020)");
   }
 
-  public void testHeaderPageOverridesThePageOfTheAntoraYaml() throws Exception {
+  public void testPageOfTheAntoraYamlWinsOverThePage() throws Exception {
     component("    bibliography-page: bibliography.adoc\n", BIB);
+    Files.writeString(new File(pages, "other.adoc").toPath(), "= Other\n\nbibliography::[]\n", UTF_8);
+    VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
+    String html = render(":bibliography-page: other.adoc\n\ncite:[Newell1991]\n");
+    assertThat(html).containsPattern("<a href=\"bibliography.html#cite-Newell1991\">↳\\(Newell, 1991\\)</a>");
+  }
+
+  public void testPageOverridesASoftSetPageOfTheAntoraYaml() throws Exception {
+    component("    bibliography-page: bibliography.adoc@\n", BIB);
     Files.writeString(new File(pages, "other.adoc").toPath(), "= Other\n\nbibliography::[]\n", UTF_8);
     VfsUtil.markDirtyAndRefresh(false, true, true, LocalFileSystem.getInstance().refreshAndFindFileByIoFile(base));
     String html = render(":bibliography-page: other.adoc\n\ncite:[Newell1991]\n");
@@ -220,7 +239,7 @@ public class AsciiDocBibliographyPreviewTest extends BasePlatformTestCase {
   }
 
   public void testDocfileAsPageLinksToTheCurrentPage() throws Exception {
-    component("    bibliography-page: bibliography.adoc\n", BIB);
+    component("    bibliography-page: bibliography.adoc@\n", BIB);
     String html = render(":bibliography-page: {docfile}\n\ncite:[Newell1991]\n\nbibliography::[]\n");
     assertThat(html).contains("<a href=\"#cite-Newell1991\">↳(Newell, 1991)</a>");
     assertThat(html).contains("<dt id=\"cite-Newell1991\">");

@@ -49,7 +49,6 @@ import org.asciidoc.intellij.asciidoc.FreemarkerPreprocessor;
 import org.asciidoc.intellij.asciidoc.AntoraReferenceAdapter;
 import org.asciidoc.intellij.bibliography.AsciiDocBibliographyMacroProcessor;
 import org.asciidoc.intellij.bibliography.AsciiDocCiteMacroProcessor;
-import org.asciidoc.intellij.bibliography.PreviewBibliography;
 import org.asciidoc.intellij.asciidoc.AttributesRetriever;
 import org.asciidoc.intellij.asciidoc.PrependConfig;
 import org.asciidoc.intellij.download.AsciiDocDownloaderUtil;
@@ -916,13 +915,11 @@ public class AsciiDocWrapper {
         // the processor is shared by all projects, set its details only while holding the lock
         FREEMARKER_INCLUDE_PROCESSOR.setBoundary(templateBoundary);
         AntoraReferenceAdapter.setAntoraDetails(project, antoraModuleDir, fileBaseDir, name);
-        PreviewBibliography.setPageText(text);
         try {
           return "<div id=\"content\"" + (antoraModuleDir != null ? " class=\"doc\"" : "") + ">\n" + asciidoctor.convert(text,
             getDefaultOptions(format, springRestDocsSnippets, attributes)) + "\n</div>";
         } finally {
           prependConfig.setConfig("");
-          PreviewBibliography.setPageText(null);
           antoraIncludeAdapter.setAntoraDetails(null, null, null, null);
           FREEMARKER_INCLUDE_PROCESSOR.setBoundary(null);
           asciidoctor.unregisterLogHandler(logHandler);
@@ -1068,7 +1065,6 @@ public class AsciiDocWrapper {
         // Therefore activate it only for templates, and leave all other files untouched.
         FREEMARKER_PREPROCESSOR.setFile(isFreemarkerTemplate(file) ? file : null, templateBoundary);
         AntoraReferenceAdapter.setAntoraDetails(project, antoraModuleDir, fileBaseDir, name);
-        PreviewBibliography.setPageFile(file);
         asciidoctor.registerLogHandler(logHandler);
         try {
           ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
@@ -1081,7 +1077,6 @@ public class AsciiDocWrapper {
           }
         } finally {
           prependConfig.setConfig("");
-          PreviewBibliography.setPageText(null);
           antoraIncludeAdapter.setAntoraDetails(null, null, null, null);
           FREEMARKER_INCLUDE_PROCESSOR.setBoundary(null);
           FREEMARKER_PREPROCESSOR.setFile(null, null);

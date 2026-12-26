@@ -8,8 +8,9 @@ import org.asciidoc.intellij.inspections.AsciiDocBibliographyUnknownEntryInspect
 import java.util.List;
 
 /**
- * AP6 in the editor: <code>bibliography-database</code> as an attribute in the header of the page, with precedence
- * over the <code>antora.yml</code>, and also outside of Antora.
+ * AP6 in the editor: <code>bibliography-database</code> as an attribute of the page, also outside of Antora.
+ * As in Asciidoctor, the <code>antora.yml</code> sets the attribute hard: the page can only override a value that ends
+ * with <code>@</code>. An attribute entry applies from its position on.
  */
 public class AsciiDocBibliographyAttributesTest extends AsciiDocBibliographyTestBase {
 
@@ -35,11 +36,25 @@ public class AsciiDocBibliographyAttributesTest extends AsciiDocBibliographyTest
     assertUnresolved();
   }
 
-  public void testHeaderOverridesTheDatabaseOfTheAntoraYaml() {
+  public void testDatabaseOfTheAntoraYamlWinsOverThePage() {
+    // antora.yml sets the attribute hard, as Antora passes it to Asciidoctor
     component("./literatur.bib");
+    myFixture.addFileToProject("other.bib", "@misc{Other2020,\n}\n");
+    open("= Title\n:bibliography-database: other.bib\n\ncite:[Cus<caret>tom2020] cite:[Other2020]");
+    assertEquals("literatur.bib", resolveAtCaret().getVirtualFile().getName());
+  }
+
+  public void testPageOverridesASoftSetDatabaseOfTheAntoraYaml() {
+    component("./literatur.bib@");
     myFixture.addFileToProject("other.bib", "@misc{Other2020,\n}\n");
     open("= Title\n:bibliography-database: other.bib\n\ncite:[Oth<caret>er2020]");
     assertEquals("other.bib", resolveAtCaret().getVirtualFile().getName());
+  }
+
+  public void testSoftSetDatabaseOfTheAntoraYamlAppliesWithoutPageAttribute() {
+    component("./literatur.bib@");
+    open("cite:[Cus<caret>tom2020]");
+    assertEquals("literatur.bib", resolveAtCaret().getVirtualFile().getName());
   }
 
   public void testHeaderPathIsRelativeToTheComponentInAntora() {
@@ -63,11 +78,25 @@ public class AsciiDocBibliographyAttributesTest extends AsciiDocBibliographyTest
     assertEquals("custom.bib", resolveAtCaret().getVirtualFile().getName());
   }
 
-  public void testAttributeAfterTheHeaderIsIgnored() {
+  public void testAttributeInTheBodyAppliesFromItsPosition() {
     component(null);
     myFixture.addFileToProject("custom.bib", CUSTOM_BIB);
-    open("= Title\n\ntext\n:bibliography-database: custom.bib\n\ncite:[Cus<caret>tom2020]");
+    open("= Title\n\ntext\n\n:bibliography-database: custom.bib\n\ncite:[Cus<caret>tom2020]");
+    assertEquals("custom.bib", resolveAtCaret().getVirtualFile().getName());
+  }
+
+  public void testAttributeAfterTheCitationDoesNotApply() {
+    component(null);
+    myFixture.addFileToProject("custom.bib", CUSTOM_BIB);
+    open("= Title\n\ncite:[Cus<caret>tom2020]\n\n:bibliography-database: custom.bib\n");
     assertUnresolved();
+  }
+
+  public void testUnsetAttributeFallsBackToTheDefault() {
+    component(null);
+    myFixture.addFileToProject("custom.bib", CUSTOM_BIB);
+    open(":bibliography-database: custom.bib\n\ntext\n\n:bibliography-database!:\n\ncite:[New<caret>ell1991]");
+    assertEquals("bibliography.bib", resolveAtCaret().getVirtualFile().getName());
   }
 
   public void testHeaderWithoutAntoraIsRelativeToThePage() {

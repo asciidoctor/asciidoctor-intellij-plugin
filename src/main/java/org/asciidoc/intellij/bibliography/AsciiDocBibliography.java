@@ -11,6 +11,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.asciidoc.intellij.AsciiDocWrapper;
+import org.asciidoc.intellij.psi.AsciiDocAttributeDeclaration;
 import org.asciidoc.intellij.psi.AsciiDocInlineMacro;
 import org.asciidoc.intellij.psi.AsciiDocUtil;
 import org.jetbrains.annotations.NotNull;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,11 +31,11 @@ import java.util.regex.Pattern;
  * Access to the bibliography that is configured for an AsciiDoc file, and to the identifiers in a
  * <code>cite:</code> macro.
  * <p>
- * The bibliography is the file named by the attribute <code>bibliography-database</code>. The attribute is set in the
- * header of the page, or in the <code>antora.yml</code> of the Antora component. The header has precedence.
- * In an Antora component, the file is relative to the component and the default is <code>bibliography.bib</code>.
+ * The bibliography is the file named by the attribute <code>bibliography-database</code>. The rules of Asciidoctor and
+ * Antora apply: the <code>antora.yml</code> of the component sets the attribute hard, and a page can't change it unless
+ * the value ends with <code>@</code>. Otherwise the page sets it with an attribute entry, which applies from its position
+ * on. In an Antora component, the file is relative to the component and the default is <code>bibliography.bib</code>.
  * Outside of Antora, the file is relative to the page, and there is no default.
- * The attribute <code>bibliography-page</code> is looked up in the same way.
  * <p>
  * The macro supports exactly one source: <code>cite:[&lt;id&gt;]</code> or
  * <code>cite:[&lt;id&gt;, &lt;locator&gt;=&lt;value&gt;]</code>.
@@ -46,10 +48,7 @@ public final class AsciiDocBibliography {
 
   private static final String MACRO_PREFIX = MACRO_NAME + ":[";
   private static final Key<CachedEntries> KEY_ENTRIES = new Key<>("asciidoc-bibliography-entries");
-  private static final Pattern HEADER_ATTRIBUTE = Pattern.compile("^:([A-Za-z0-9_][A-Za-z0-9_-]*):(?:\\s+(.*))?$");
   private static final Pattern REFERENCE = Pattern.compile("\\{([A-Za-z0-9_][A-Za-z0-9_-]*)}");
-  private static final Pattern UNSET_ATTRIBUTE =
-    Pattern.compile("^:(?:!([A-Za-z0-9_][A-Za-z0-9_-]*)|([A-Za-z0-9_][A-Za-z0-9_-]*)!):\\s*$");
   private static final Pattern ABSOLUTE_WINDOWS_PATH = Pattern.compile("^[A-Za-z]:/.*");
   private static final int MAX_REFERENCE_DEPTH = 10;
 
@@ -116,62 +115,28 @@ public final class AsciiDocBibliography {
   }
 
   /**
-   * The attributes at the top of a page, before the first content. This includes the header of a page and
-   * attribute entries that follow it, also separated by blank lines, as they apply to the whole page. This also
-   * covers a partial without a title. Line comments are skipped. The scan stops at the first other line, for example
-   * a section title or a paragraph. The values are not resolved, so a value like <code>{docfile}</code> is returned
-   * as it is written.
+   * The attributes that the page sets before an offset, from the attribute entries of the file in their order (also
+   * in the body). An unset attribute (<code>:name!:</code>) is removed. The values are not expanded.
    */
-  public static @NotNull Map<String, String> headerAttributes(@NotNull CharSequence text) {
+  static @NotNull Map<String, String> pageAttributes(@NotNull PsiFile file, int offset) {
     Map<String, String> result = new HashMap<>();
-    int length = text.length();
-    int start = length > 0 && text.charAt(0) == '\uFEFF' ? 1 : 0;
-    boolean titleSeen = false;
-    // the author and the revision line may follow the title directly
-    int linesAfterTitle = -1;
-    while (start < length) {
-      int end = start;
-      while (end < length && text.charAt(end) != '\n') {
-        end++;
-      }
-      int lineEnd = end > start && text.charAt(end - 1) == '\r' ? end - 1 : end;
-      String line = text.subSequence(start, lineEnd).toString();
-      start = end + 1;
-      if (line.isBlank()) {
-        linesAfterTitle = -1;
+    for (AsciiDocAttributeDeclaration declaration : PsiTreeUtil.findChildrenOfType(file, AsciiDocAttributeDeclaration.class)) {
+      if (declaration.getTextRange().getStartOffset() >= offset) {
         continue;
       }
-      if (line.startsWith("//") && !line.startsWith("////")) {
-        continue;
+      String name = declaration.getAttributeName().toLowerCase(Locale.ROOT);
+      String value = declaration.getAttributeValue();
+      if (value == null) {
+        result.remove(name);
+      } else {
+        result.put(name, value.trim());
       }
-      Matcher matcher = HEADER_ATTRIBUTE.matcher(line);
-      if (matcher.matches()) {
-        result.put(matcher.group(1), matcher.group(2) == null ? "" : matcher.group(2).trim());
-        linesAfterTitle = -1;
-        continue;
-      }
-      Matcher unset = UNSET_ATTRIBUTE.matcher(line);
-      if (unset.matches()) {
-        result.remove(unset.group(1) != null ? unset.group(1) : unset.group(2));
-        linesAfterTitle = -1;
-        continue;
-      }
-      if (!titleSeen && line.startsWith("= ")) {
-        titleSeen = true;
-        linesAfterTitle = 0;
-        continue;
-      }
-      if (linesAfterTitle >= 0 && linesAfterTitle < 2 && !line.startsWith("=")) {
-        linesAfterTitle++;
-        continue;
-      }
-      break;
     }
     return result;
   }
 
   /**
-   * The bibliography file of the page of an element, see the description of this class.
+   * The bibliography file at an element, see the description of this class.
    *
    * @return the file, or null if no bibliography is configured or the file doesn't exist
    */
@@ -180,62 +145,80 @@ public final class AsciiDocBibliography {
     if (file == null) {
       return null;
     }
-    PsiFile original = file.getOriginalFile();
-    Map<String, String> header = headerAttributes(original.getViewProvider().getContents());
-    VirtualFile pageFile = original.getVirtualFile();
-    String database = header.get(DATABASE_ATTRIBUTE);
-    if (database != null && pageFile != null) {
-      database = expand(database, header, builtIns(pageFile.getPath()));
-    }
-    return findFile(context.getProject(), AsciiDocUtil.findAntoraModuleDir(context),
-      pageFile == null ? null : pageFile.getParent(), database);
+    return findFile(file, context instanceof PsiFile ? Integer.MAX_VALUE : context.getTextRange().getStartOffset());
   }
 
   /**
-   * The bibliography file of a page. Needs read access, as it reads the <code>antora.yml</code> via the PSI.
+   * The bibliography file at an offset of a file. The file may be the copy that the completion works on.
    *
-   * @param moduleDir      the Antora module of the page, or null if the page is not in an Antora module
-   * @param pageDir        the directory of the page, used if the page is not in an Antora module
-   * @param headerDatabase the value of the attribute in the header of the page, or null
    * @return the file, or null if no bibliography is configured or the file doesn't exist
    */
-  public static @Nullable VirtualFile findFile(@NotNull Project project, @Nullable VirtualFile moduleDir,
-                                               @Nullable VirtualFile pageDir, @Nullable String headerDatabase) {
-    String database = normalize(headerDatabase);
+  public static @Nullable VirtualFile findFile(@NotNull PsiFile file, int offset) {
+    PsiFile original = file.getOriginalFile();
+    Project project = original.getProject();
+    VirtualFile pageFile = original.getVirtualFile();
+    VirtualFile moduleDir = AsciiDocUtil.findAntoraModuleDir(original);
+    String database = hardAntoraValue(project, moduleDir, DATABASE_ATTRIBUTE);
+    if (database == null) {
+      Map<String, String> page = pageAttributes(file, offset);
+      String fromPage = page.get(DATABASE_ATTRIBUTE);
+      if (fromPage != null && pageFile != null) {
+        fromPage = expand(fromPage, page, builtIns(pageFile.getPath()));
+      }
+      database = fromPage != null ? fromPage : softAntoraValue(project, moduleDir, DATABASE_ATTRIBUTE);
+    }
+    return resolveFile(moduleDir, pageFile == null ? null : pageFile.getParent(), database);
+  }
+
+  /**
+   * The bibliography file for the value of <code>bibliography-database</code> that applies to a page.
+   *
+   * @param moduleDir the Antora module of the page, or null if the page is not in an Antora module
+   * @param pageDir   the directory of the page, used if the page is not in an Antora module
+   * @param database  the value that applies, or null if there is none
+   * @return the file, or null if no bibliography is configured or the file doesn't exist
+   */
+  public static @Nullable VirtualFile resolveFile(@Nullable VirtualFile moduleDir, @Nullable VirtualFile pageDir, @Nullable String database) {
+    String path = normalize(database);
     VirtualFile componentDir = componentDir(moduleDir);
     VirtualFile baseDir = componentDir != null ? componentDir : pageDir;
-    if (componentDir != null) {
-      if (database == null) {
-        database = normalize(readAntoraAttribute(project, componentDir, DATABASE_ATTRIBUTE));
-      }
-      if (database == null) {
-        database = DEFAULT_DATABASE;
-      }
+    if (componentDir != null && path == null) {
+      path = DEFAULT_DATABASE;
     }
-    if (database == null || baseDir == null) {
+    if (path == null || baseDir == null) {
       return null;
     }
-    VirtualFile file = isAbsolute(database)
-      ? baseDir.getFileSystem().findFileByPath(database)
-      : baseDir.findFileByRelativePath(database);
+    VirtualFile file = isAbsolute(path)
+      ? baseDir.getFileSystem().findFileByPath(path)
+      : baseDir.findFileByRelativePath(path);
     return file != null && !file.isDirectory() ? file : null;
   }
 
   /**
-   * The value of the attribute <code>bibliography-page</code> for a page: the header of the page has precedence over
-   * the <code>antora.yml</code>. The value is a resource ID, or <code>{docfile}</code> for the page itself.
-   * Needs read access, as it reads the <code>antora.yml</code> via the PSI.
+   * The value of an attribute that the <code>antora.yml</code> of the component sets hard, as Antora passes it to
+   * Asciidoctor. A page can't change it. Needs read access, as it reads the <code>antora.yml</code> via the PSI.
    *
-   * @return null if there is none
+   * @return null if the component doesn't set it, or sets it soft (with <code>@</code> at the end)
    */
-  public static @Nullable String pageReference(@NotNull Project project, @Nullable VirtualFile moduleDir,
-                                               @NotNull Map<String, String> header) {
-    String page = normalizeValue(header.get(PAGE_ATTRIBUTE));
+  public static @Nullable String hardAntoraValue(@NotNull Project project, @Nullable VirtualFile moduleDir, @NotNull String name) {
+    String raw = rawAntoraValue(project, moduleDir, name);
+    return raw == null || raw.trim().endsWith("@") ? null : normalizeValue(raw);
+  }
+
+  /**
+   * The value of an attribute that the <code>antora.yml</code> of the component sets soft (with <code>@</code> at the
+   * end), which a page can override.
+   *
+   * @return null if the component doesn't set it, or sets it hard
+   */
+  public static @Nullable String softAntoraValue(@NotNull Project project, @Nullable VirtualFile moduleDir, @NotNull String name) {
+    String raw = rawAntoraValue(project, moduleDir, name);
+    return raw != null && raw.trim().endsWith("@") ? normalizeValue(raw) : null;
+  }
+
+  private static @Nullable String rawAntoraValue(Project project, @Nullable VirtualFile moduleDir, String name) {
     VirtualFile componentDir = componentDir(moduleDir);
-    if (page == null && componentDir != null) {
-      page = normalizeValue(readAntoraAttribute(project, componentDir, PAGE_ATTRIBUTE));
-    }
-    return page;
+    return componentDir == null ? null : readAntoraAttribute(project, componentDir, name);
   }
 
   private static @Nullable VirtualFile componentDir(@Nullable VirtualFile moduleDir) {
@@ -417,7 +400,7 @@ public final class AsciiDocBibliography {
     if (attribute.substring(macro.getText()).indexOf('=') != -1) {
       return Collections.emptyList();
     }
-    VirtualFile file = findFile(originalFile);
+    VirtualFile file = findFile(originalFile, offset);
     return file == null ? Collections.emptyList() : entries(file);
   }
 }

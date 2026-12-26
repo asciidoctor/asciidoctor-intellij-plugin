@@ -1,5 +1,6 @@
 package org.asciidoc.intellij.bibliography;
 
+import org.asciidoctor.ast.Document;
 import org.asciidoctor.ast.PhraseNode;
 import org.asciidoctor.ast.StructuralNode;
 import org.asciidoctor.extension.Format;
@@ -23,7 +24,8 @@ public class AsciiDocCiteMacroProcessor extends InlineMacroProcessor {
   @Override
   public PhraseNode process(StructuralNode parent, String target, Map<String, Object> attributes) {
     String id = id(target, attributes);
-    BibliographyRenderer renderer = PreviewBibliography.renderer();
+    Document document = parent.getDocument();
+    BibliographyRenderer renderer = PreviewBibliography.renderer(document.getAttribute(AsciiDocBibliography.DATABASE_ATTRIBUTE));
     String citation = renderer == null || id.isEmpty() ? null : renderer.citation(id);
     if (citation == null) {
       Map<String, Object> placeholder = new HashMap<>();
@@ -32,7 +34,7 @@ public class AsciiDocCiteMacroProcessor extends InlineMacroProcessor {
         Map.of("type", ":unquoted"));
     }
     String text = ARROW + citation;
-    String page = PreviewBibliography.page();
+    String page = PreviewBibliography.page(document.getAttribute(AsciiDocBibliography.PAGE_ATTRIBUTE));
     if (page == null) {
       return createPhraseNode(parent, "quoted", text, new HashMap<>(), Map.of("type", ":unquoted"));
     }

@@ -52,7 +52,7 @@ public abstract class AsciiDocBibliographyTestBase extends AsciiDocCodeInsightFi
     if (database == null) {
       myFixture.addFileToProject("bibliography.bib", DEFAULT_BIB);
     } else {
-      myFixture.addFileToProject(database.replaceFirst("^\\./", ""), CUSTOM_BIB);
+      myFixture.addFileToProject(database.replaceFirst("^\\./", "").replaceFirst("@$", ""), CUSTOM_BIB);
       // the default bibliography must not be used when a database is configured
       myFixture.addFileToProject("bibliography.bib", DEFAULT_BIB);
     }
