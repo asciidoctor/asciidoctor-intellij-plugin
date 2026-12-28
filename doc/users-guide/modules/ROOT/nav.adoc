@@ -50,6 +50,7 @@
 *** xref:features/advanced/reformatting.adoc[]
 *** xref:features/advanced/spring-rest-docs.adoc[]
 *** xref:features/advanced/antora.adoc[]
+*** xref:features/advanced/bibliography.adoc[]
 *** xref:features/advanced/hugo.adoc[]
 * xref:faq.adoc[]
 ** xref:faq/indent-missing-on-pasting.adoc[]
