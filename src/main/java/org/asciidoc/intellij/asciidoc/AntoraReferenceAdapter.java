@@ -16,6 +16,7 @@ import org.asciidoc.intellij.psi.AttributeDeclaration;
 import org.asciidoc.intellij.threading.AsciiDocProcessUtil;
 import org.asciidoctor.jruby.ast.impl.PhraseNodeImpl;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jruby.RubyObject;
 
 import java.io.File;
@@ -46,6 +47,34 @@ public class AntoraReferenceAdapter {
   private static VirtualFile antoraModuleDir;
   private static File fileBaseDir;
   private static String name;
+
+  /**
+   * The project of the page that is currently rendered, or null if no page is rendered.
+   */
+  public static @Nullable Project getProject() {
+    return project;
+  }
+
+  /**
+   * The Antora module of the page that is currently rendered, or null if the page is not in an Antora module.
+   */
+  public static @Nullable VirtualFile getAntoraModuleDir() {
+    return antoraModuleDir;
+  }
+
+  /**
+   * The directory of the page that is currently rendered, or null if no page is rendered.
+   */
+  public static @Nullable File getFileBaseDir() {
+    return fileBaseDir;
+  }
+
+  /**
+   * The file name of the page that is currently rendered, or null if no page is rendered.
+   */
+  public static @Nullable String getFileName() {
+    return name;
+  }
 
   public static void convertInlineAnchor(RubyObject node) {
     convertAntora(node, "inline_anchor");

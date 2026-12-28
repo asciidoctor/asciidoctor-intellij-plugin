@@ -10,6 +10,8 @@ import com.intellij.psi.PsiReference;
 import com.intellij.psi.impl.source.tree.LeafPsiElement;
 import com.intellij.util.IncorrectOperationException;
 import icons.AsciiDocIcons;
+import org.asciidoc.intellij.bibliography.AsciiDocBibliography;
+import org.asciidoc.intellij.bibliography.AsciiDocBibliographyReference;
 import org.asciidoc.intellij.lexer.AsciiDocTokenTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,6 +97,12 @@ public class AsciiDocInlineMacro extends AsciiDocASTWrapperPsiElement implements
             false, isAntora)
         );
         return references.toArray(new PsiReference[0]);
+      }
+    }
+    if (AsciiDocBibliography.isCite(this)) {
+      TextRange range = AsciiDocBibliography.idRange(this);
+      if (range != null) {
+        return new PsiReference[]{new AsciiDocBibliographyReference(this, range)};
       }
     }
     return super.getReferences();

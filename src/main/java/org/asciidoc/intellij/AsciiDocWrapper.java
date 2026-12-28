@@ -47,6 +47,8 @@ import org.asciidoc.intellij.asciidoc.AntoraIncludeAdapter;
 import org.asciidoc.intellij.asciidoc.FreemarkerIncludeProcessor;
 import org.asciidoc.intellij.asciidoc.FreemarkerPreprocessor;
 import org.asciidoc.intellij.asciidoc.AntoraReferenceAdapter;
+import org.asciidoc.intellij.bibliography.AsciiDocBibliographyMacroProcessor;
+import org.asciidoc.intellij.bibliography.AsciiDocCiteMacroProcessor;
 import org.asciidoc.intellij.asciidoc.AttributesRetriever;
 import org.asciidoc.intellij.asciidoc.PrependConfig;
 import org.asciidoc.intellij.download.AsciiDocDownloaderUtil;
@@ -418,6 +420,9 @@ public class AsciiDocWrapper {
           }
         }
         if (format.backend.equals("html5")) {
+          // the preview of citations and the bibliography, only for HTML
+          asciidoctor.javaExtensionRegistry().inlineMacro(new AsciiDocCiteMacroProcessor());
+          asciidoctor.javaExtensionRegistry().blockMacro(new AsciiDocBibliographyMacroProcessor());
           try (InputStream is = this.getClass().getResourceAsStream("/html5-antora.rb")) {
             if (is == null) {
               throw new RuntimeException("unable to load script html5-antora.rb");

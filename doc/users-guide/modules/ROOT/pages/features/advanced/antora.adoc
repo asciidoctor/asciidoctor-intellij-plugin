@@ -225,6 +225,44 @@ Editor highlighting and a visible preview are refreshed once a manifest has been
 A manifest that can't be downloaded is ignored without a message, just like the Atlas extension does.
 Only the latest version of each component is offered in completion, and xrefs written as `+<<...>>+` are not validated.
 
+[#antora-bibliography-extension-support]
+=== Antora bibliography extension support
+
+The https://github.com/n0y/antora-bibliography-extension[Antora bibliography extension] renders citations and a bibliography from a BibTeX file.
+It is published on https://www.npmjs.com/package/antora-bibliography-extension[npm].
+To use it, install the extension and register it in the Antora playbook.
+The IDE plugin only supports editing and previewing, and the extension renders the citations when Antora builds the site.
+
+[source,shell]
+----
+npm install --save-dev antora-bibliography-extension
+----
+
+[source,yaml]
+----
+antora:
+  extensions:
+    - antora-bibliography-extension
+----
+
+Then, follow these steps in a component:
+
+. Place a BibTeX file named `bibliography.bib` in the root folder of the component, next to the `antora.yml`.
+To use a different file, set the attribute `bibliography-database` in `asciidoc.attributes` of the `antora.yml`.
+. Cite a source with `+cite:[<id>]+`, where the id is the key of an entry in the BibTeX file.
+. Add the block macro `bibliography::[]` to the page that lists the sources, and set the attribute `bibliography-page` in the `antora.yml` so that citations link to it.
+
+The plugin then completes the ids in `cite:[]`, navigates from an id to its entry in the BibTeX file, warns about unknown ids, and renders citations and the bibliography in the preview.
+
+[source,yaml]
+----
+asciidoc:
+  attributes:
+    bibliography-page: bibliography.adoc
+----
+
+See the chapter xref:features/advanced/bibliography.adoc[] for all details.
+
 === Examples of supported Antora syntax
 
 [source,asciidoc]

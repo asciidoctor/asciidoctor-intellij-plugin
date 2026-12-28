@@ -1,0 +1,109 @@
+= Citations and bibliographies
+:description: Edit and preview citations with the cite macro and a BibTeX bibliography, as used by the Antora bibliography extension.
+
+Technical writers cite sources in AsciiDoc with the macro `cite:[]` and list them with the block macro `bibliography::[]`.
+The sources come from one BibTeX file.
+The https://github.com/n0y/antora-bibliography-extension[Antora bibliography extension] renders both macros when Antora builds the site.
+It is published on https://www.npmjs.com/package/antora-bibliography-extension[npm].
+
+The plugin supports these macros in the editor and in the preview.
+The final result is always the one that the build of the site renders.
+
+== Writing citations
+
+A citation names exactly one source: the identifier of an entry in the bibliography, which is the key of the BibTeX entry.
+Blanks around the identifier are ignored.
+
+[source,asciidoc]
+----
+A single citation cite:[Aa2017].
+A citation with a locator cite:[Aa2017, page=42].
+Two sources cited one after the other cite:[Aa2017] cite:[Bb2018, chapter=3].
+----
+
+A locator is written as `<locator>=<value>`, for example `page=42`.
+The plugin doesn't render locators in the preview, and it doesn't support groups of citations like `cite:[Aa2017]+[Bb2018]`.
+Cite several sources one by one instead.
+
+The block macro `bibliography::[]` renders all entries of the bibliography.
+
+[source,asciidoc]
+----
+bibliography::[]
+----
+
+== Configuring the bibliography
+
+All options are AsciiDoc attributes.
+Set them in the `antora.yml` of the component (`asciidoc.attributes`), or in a page.
+
+`bibliography-database`::
+The BibTeX file, for example `bibliography.bib`.
+In an Antora component, the path is relative to the folder of the component, which contains the `antora.yml`, and the default is `bibliography.bib`.
+A leading `./` is optional.
+Outside of Antora, the path is relative to the page, and there is no default.
+If no file is configured, the plugin doesn't report citations as unknown, as the file might be provided at build time.
+
+`bibliography-page`::
+The page that contains the macro `bibliography::[]`, as an Antora resource ID or as a path.
+When it is set, a citation in the preview links to its entry on that page.
+
+The usual rules of Asciidoctor and Antora apply to these attributes:
+
+* Antora passes the attributes of `antora.yml` to Asciidoctor as hard-set attributes, and a page can't change them.
+If the value in the `antora.yml` ends with `@`, for example `bibliography-database: sources.bib@`, it is soft-set, and a page can override it.
+* If the `antora.yml` doesn't set an attribute, the page can set it with an attribute entry.
+It applies from the position of the entry on, also in the body of the page.
+* A value in a page can use attribute references like `\{docdir}` for the folder of the page and `\{docfile}` for the page itself.
+
+.A page with its own bibliography file next to the page
+[source,asciidoc]
+----
+= Page with its own sources
+:bibliography-database: {docdir}/sources.bib
+:bibliography-page: {docfile}
+
+See cite:[Own2021].
+
+bibliography::[]
+----
+
+The attributes `bibliography-style` and `bibliography-locale` of the Antora extension are not evaluated by the plugin.
+
+== Editor support
+
+Navigation::
+Use kbd:[Ctrl+Click] or [.windows.linux]#kbd:[Ctrl+B]# [.macos]#kbd:[⌘ B]# on the identifier in a `cite:[]` macro to open the BibTeX file at the entry.
+
+Completion::
+Press [.windows.linux]#kbd:[Ctrl+Space]# [.macos]#kbd:[^ Space]# in the macro `cite:[]` to choose from the entries of the bibliography.
+Completion is only offered for the first attribute, which is the identifier, and not for the locators.
+
+Validation::
+The inspection _Unknown bibliography entry_ shows a warning for an identifier that is not in the bibliography.
+Nothing is reported if there is no bibliography file.
+Suppress or disable the inspection in the IDE's settings if the bibliography is created or completed at build time.
+
+The plugin reads the BibTeX file as it is in the editor, including changes that are not yet saved.
+It only needs the keys of the entries, and it doesn't validate the fields of an entry.
+
+== Preview support
+
+The preview renders citations and the bibliography with the Citation Style Language (CSL).
+It always uses the APA style and the English locale, as the preview only gives an indication of the result.
+
+* A citation is shown as an arrow followed by the citation as in the text, for example `↳(Aa, 2017)`.
+* If `bibliography-page` is set, the citation links to the entry on that page.
+When that page is the current page, it links to the entry on the page.
+* An identifier that is not in the bibliography is shown as a placeholder like `↳[Aa2017?]`.
+* The macro `bibliography::[]` renders a list with all entries, sorted as the style requires.
+Each term is the entry as a citation, and each description is the entry as in a list of references.
+If no bibliography file is found, the preview shows _Bibliography not found_.
+
+The preview takes values that the `antora.yml` sets hard as they are written in the file.
+It doesn't expand attribute references in them, which the preview does for other attributes of the `antora.yml`.
+
+[NOTE]
+====
+The citation styles and locales of the preview are provided by the https://citationstyles.org/[Citation Style Language (CSL) project] under the https://creativecommons.org/licenses/by-sa/3.0/[CC BY-SA 3.0 license].
+====
