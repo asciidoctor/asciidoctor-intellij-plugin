@@ -44,7 +44,9 @@ Learn more about it in the xref:features/preview.adoc[] section.
 
 == Integrations to the AsciiDoc ecosystem
 
-* Refactor Markdown to AsciiDoc: Right-click on a file, or use the Refactor menu, and the Markdown document will be replaced by the AsciiDoc equivalent.
+* Right-click a Markdown file and choose menu:Convert to AsciiDoc[] or use menu:Refactor[Convert to AsciiDoc].
+The plugin creates an `.adoc` file in the same directory and keeps the original Markdown file for comparison.
 +
-These supports undo when you're not happy with the result.
+If the AsciiDoc file already exists, the plugin asks before overwriting it.
+You can undo the conversion.
 

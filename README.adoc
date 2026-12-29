@@ -38,8 +38,8 @@ Refer to the link:{homepage-url}/docs/users-guide/installation.html[installation
 * Provides a two-pane AsciiDoc preview editor based on https://asciidoctor.org/[Asciidoctor] with a live preview.
 * Toolbar and context menu for basic formatting and to create tables.
 * Convert AsciiDoc to Microsoft Word (DOCX) by using pandoc.
-* Refactor Markdown to AsciiDoc: Right-click on a file, or use the Refactor menu, and the Markdown document will be replaced by the AsciiDoc equivalent.
-Also, supports undo if the user is not happy with the result!
+* Convert a Markdown file to AsciiDoc from the context menu or the Refactor menu.
+The plugin keeps the original Markdown file alongside the new `.adoc` file and supports undo.
 
 Refer to the link:{homepage-url}/docs/users-guide/features.html[Features list] for a detailed overview of the features.
 
