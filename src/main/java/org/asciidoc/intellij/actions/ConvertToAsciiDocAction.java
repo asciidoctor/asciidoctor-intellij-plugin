@@ -11,7 +11,6 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
-import com.intellij.openapi.vfs.ReadonlyStatusHandler;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileFactory;
@@ -25,7 +24,6 @@ import org.pegdown.ParsingTimeoutException;
 import org.pegdown.PegDownProcessor;
 import org.pegdown.ast.RootNode;
 
-import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -59,8 +57,6 @@ public class ConvertToAsciiDocAction extends AnAction {
     }
 
     final VirtualFile virtualFile = file.getVirtualFile();
-    ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(Collections.singleton(virtualFile));
-
     String newFileName = FilenameUtils.getBaseName(file.getName()) + "." + AsciiDocFileType.INSTANCE.getDefaultExtension();
     VirtualFile existingFile = virtualFile.getParent().findChild(newFileName);
 
@@ -100,13 +96,6 @@ public class ConvertToAsciiDocAction extends AnAction {
       });
     }
 
-    if (!FileEditorManager.getInstance(project).getEditorList(virtualFile).isEmpty()) {
-      ApplicationManager.getApplication().runWriteAction(() -> {
-        // closing the file might trigger a save, therefore, wrap in write action
-        FileEditorManager.getInstance(project).closeFile(virtualFile);
-      });
-    }
-
     ApplicationManager.getApplication().runWriteAction(new Runnable() {
       @Override
       public void run() {
@@ -122,7 +111,6 @@ public class ConvertToAsciiDocAction extends AnAction {
             }
             asciiDocFile = PsiFileFactory.getInstance(project).createFileFromText(newFileName, AsciiDocFileType.INSTANCE, asciiDocContent);
             PsiFile newFile = (PsiFile) file.getContainingDirectory().add(asciiDocFile);
-            file.delete();
 
             ApplicationManager.getApplication().invokeLater(() -> {
               if (newFile.isValid()) {
